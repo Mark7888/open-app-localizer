@@ -1,0 +1,169 @@
+{
+  "app": {
+    "name": "Open App Localizer",
+    "loading": "Starting…",
+    "back": "Back",
+    "settings": "Settings",
+    "cancel": "Cancel",
+    "close": "Close",
+    "retry": "Try again"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "toggle": "Switch theme (now: {{theme}})"
+  },
+  "deps": {
+    "title": "Open App Localizer needs git and the GitHub CLI",
+    "intro": "Open App Localizer uses git to clone and push your repository and the GitHub CLI (gh) to reach GitHub. It stores no GitHub token of its own.",
+    "checkAgain": "Check again",
+    "checking": "Checking…",
+    "allGood": "Everything is ready.",
+    "versionFound": "Found version {{version}}.",
+    "minimum": "Needs {{minimum}} or newer.",
+    "status": {
+      "ok": "Ready",
+      "missing": "Not found",
+      "too_old": "Version {{version}} is too old, need {{minimum}} or newer",
+      "not_logged_in": "Not logged in to github.com",
+      "blocked": "Install gh first",
+      "error": "Could not be checked"
+    },
+    "git": {
+      "title": "git {{minimum}} or newer",
+      "help": {
+        "darwin": "Install the Xcode Command Line Tools by running xcode-select --install in Terminal, or install git with Homebrew: brew install git.",
+        "windows": "Install Git for Windows, or run winget install --id Git.Git in a terminal.",
+        "linux": "Install git with your package manager, for example sudo apt install git or sudo dnf install git."
+      },
+      "link": "https://git-scm.com/downloads",
+      "linkLabel": "Download git"
+    },
+    "gh": {
+      "title": "GitHub CLI (gh) {{minimum}} or newer",
+      "help": {
+        "darwin": "Install it with Homebrew: brew install gh.",
+        "windows": "Install it with winget install --id GitHub.cli, or download the installer.",
+        "linux": "Follow the GitHub CLI's Linux instructions for your distribution."
+      },
+      "link": "https://cli.github.com/",
+      "linkLabel": "Get the GitHub CLI"
+    },
+    "gh_auth": {
+      "title": "gh logged in to github.com",
+      "help": "Run gh auth login in a terminal, choose GitHub.com, and follow the steps. Then press Check again.",
+      "link": "https://cli.github.com/manual/gh_auth_login",
+      "linkLabel": "How gh auth login works"
+    }
+  },
+  "firstRun": {
+    "title": "Welcome to Open App Localizer",
+    "intro": "Open App Localizer keeps the i18next translation files of a GitHub repository in sync with a primary language. First, check that the tools it needs are installed.",
+    "continue": "Continue",
+    "notReady": "Fix the items above, then press Check again."
+  },
+  "repos": {
+    "title": "Repositories",
+    "added": "Added repositories",
+    "none": "No repositories yet. Add one below.",
+    "lastBranch": "Last branch: {{branch}}",
+    "neverOpened": "Not opened yet",
+    "open": "Open",
+    "remove": "Remove",
+    "removeTitle": "Remove {{repo}}?",
+    "removeBody": "This takes {{repo}} off the list and deletes its local state. Nothing on GitHub changes.",
+    "removeConfirm": "Remove",
+    "add": {
+      "title": "Add a repository",
+      "label": "Repository link or owner/name",
+      "placeholder": "https://github.com/owner/repo",
+      "button": "Add",
+      "adding": "Adding…",
+      "added": "Added",
+      "addThis": "Add"
+    },
+    "available": {
+      "search": "Search repositories",
+      "refresh": "Refresh the list",
+      "own": "Own",
+      "collaborator": "Collaborator",
+      "organizations": "Organizations",
+      "loading": "Loading your repositories from GitHub…",
+      "empty": "Nothing here.",
+      "noMatch": "No repository matches \"{{query}}\".",
+      "private": "Private",
+      "loadError": "Your repositories could not be listed"
+    }
+  },
+  "repo": {
+    "notYetTitle": "Opening repositories comes next",
+    "notYet": "This version can add repositories but not open them yet. Cloning, branches and the translation editor arrive in the next versions of Open App Localizer."
+  },
+  "settings": {
+    "title": "Settings",
+    "problem": "settings.json could not be read, so the defaults are in use: {{problem}}",
+    "saveError": "The settings could not be saved",
+    "appearance": {
+      "title": "Appearance"
+    },
+    "updates": {
+      "title": "Updates",
+      "channel": "Update channel",
+      "channels": {
+        "stable": "Stable",
+        "stableHelp": "Released versions.",
+        "beta": "Beta",
+        "betaHelp": "The newest build of the master branch.",
+        "nightly": "Nightly",
+        "nightlyHelp": "The build of one commit you choose. Uses your gh login to download it."
+      },
+      "nightlyCommit": "Commit to install",
+      "nightlyCommitPlaceholder": "Commit hash (at least 7 characters)",
+      "saveCommit": "Use this commit",
+      "check": "Check for updates",
+      "running": "You are running {{version}} ({{channel}}).",
+      "lastChecked": "Last checked {{time}}.",
+      "state": {
+        "idle": "",
+        "checking": "Checking…",
+        "up_to_date": "You have the newest build.",
+        "available": "Version {{version}} is available.",
+        "building": "That commit is still being built. Check again in a few minutes.",
+        "downloading": "Downloading…",
+        "installing": "Installing…",
+        "restarting": "Restarting into the new version…",
+        "error": "The update failed"
+      },
+      "older": "This build is older than the one you are running.",
+      "allowOlder": "Install the older build anyway",
+      "unsigned": "This build is not signed. Only install it if you trust where it came from.",
+      "confirmUnsigned": "I have checked where this build came from",
+      "origin": "From {{branch}} in {{repository}} by {{author}}: {{message}}",
+      "pullRequest": "Pull request #{{number}}: {{title}}",
+      "changesWorkflows": "This pull request changes the build workflows.",
+      "install": "Download and install",
+      "cannotInstall": "This copy cannot update itself: {{reason}}",
+      "downloadPage": "Open the download page",
+      "failedRun": "Open the failed build"
+    },
+    "about": {
+      "title": "About",
+      "version": "Version",
+      "channel": "Channel",
+      "commit": "Commit",
+      "license": "License",
+      "licenseText": "Mozilla Public License 2.0",
+      "docs": "Documentation",
+      "source": "Source code",
+      "openLogs": "Open logs folder",
+      "notices": "Third-party notices",
+      "noticesMissing": "The third-party notices are generated when the app is built, and this build has none.",
+      "local": "development build"
+    }
+  },
+  "errors": {
+    "unknown": "Something went wrong."
+  }
+}
