@@ -307,3 +307,32 @@ func TestExecRunner(t *testing.T) {
 		t.Errorf("failing command: err = %v, want an *ExitError", err)
 	}
 }
+
+func TestLineWriter(t *testing.T) {
+	t.Parallel()
+	var got []string
+	w := &lineWriter{fn: func(s string) { got = append(got, s) }}
+	_, _ = w.Write([]byte("Receiving objects:  10% (1/10)\rReceiving objects:  20% (2/10)\r"))
+	_, _ = w.Write([]byte("remote: token ghp_0123456789abcdefghijABCDEFGHIJ\n\npartial"))
+	w.flush()
+	want := []string{"Receiving objects:  10% (1/10)", "Receiving objects:  20% (2/10)", "remote: token [REDACTED]", "partial"}
+	if joined(got) != joined(want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
+func TestExecRunnerProgress(t *testing.T) {
+	t.Parallel()
+	var lines []string
+	// git prints its usage to stderr for an unknown option.
+	_, err := ExecRunner{}.Run(context.Background(), Cmd{
+		Name: "git", Args: []string{"--no-such-option"},
+		Progress: func(s string) { lines = append(lines, s) },
+	})
+	if errors.Is(err, ErrNotFound) {
+		t.Skip("git is not available here")
+	}
+	if len(lines) == 0 {
+		t.Errorf("no stderr line reached Progress (err = %v)", err)
+	}
+}

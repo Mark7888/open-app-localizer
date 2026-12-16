@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -107,7 +108,7 @@ func TestAddAndRemoveRepo(t *testing.T) {
 	}
 }
 
-func TestRemoveRefusesARepoWithAClone(t *testing.T) {
+func TestRemoveDeletesTheClone(t *testing.T) {
 	t.Parallel()
 	a, _, paths := newTestApp(t, fakeRunner{
 		"gh api /repos/o/r": `{"name":"r","full_name":"o/r","owner":{"login":"o","type":"User"}}`,
@@ -116,14 +117,19 @@ func TestRemoveRefusesARepoWithAClone(t *testing.T) {
 		t.Fatal(err)
 	}
 	clone, _ := paths.Clone("o", "r")
-	if err := os.MkdirAll(clone, 0o700); err != nil {
+	// A folder that is not a git clone: nothing to list, but it is deleted.
+	if err := os.MkdirAll(filepath.Join(clone, "sub"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Repos.Remove("o", "r"); !errors.Is(err, ErrHasClone) {
-		t.Errorf("err = %v, want ErrHasClone", err)
+	info, err := a.Repos.RemovalInfo("o", "r")
+	if err != nil || !info.HasClone || info.ClonePath != clone || !info.Loss.Empty() {
+		t.Fatalf("RemovalInfo = %+v, %v", info, err)
 	}
-	if _, err := os.Stat(clone); err != nil {
-		t.Errorf("the clone was touched: %v", err)
+	if err := a.Repos.Remove("o", "r"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(clone); !os.IsNotExist(err) {
+		t.Errorf("the clone survived removal: %v", err)
 	}
 }
 

@@ -135,6 +135,14 @@ func TestRepoList(t *testing.T) {
 	if r, ok := l.Find("MARK7888", "app"); !ok || r.FullName() != "Mark7888/app" {
 		t.Errorf("Find = %+v, %v", r, ok)
 	}
+	before := l
+	l, err = l.Update("mark7888", "APP", func(r *Repo) { r.LastBranch = "main" })
+	if err != nil || l.Repos[0].LastBranch != "main" || before.Repos[0].LastBranch != "" {
+		t.Errorf("Update: got %+v, %v (the original list must not change)", l, err)
+	}
+	if _, err := l.Update("o", "r", func(*Repo) {}); !errors.Is(err, ErrRepoNotAdded) {
+		t.Errorf("Update missing: err = %v, want ErrRepoNotAdded", err)
+	}
 	l, err = l.Remove("mark7888", "app")
 	if err != nil || len(l.Repos) != 0 {
 		t.Errorf("Remove: got %+v, %v", l, err)

@@ -1,14 +1,16 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"sync"
 	"time"
 
 	"github.com/Mark7888/open-app-localizer/internal/config"
+	"github.com/Mark7888/open-app-localizer/internal/fsx"
 	"github.com/Mark7888/open-app-localizer/internal/github"
+	"github.com/Mark7888/open-app-localizer/internal/gitx"
+	"github.com/Mark7888/open-app-localizer/internal/tools"
 )
 
 // listTimeout bounds listing every repository the account can reach, which
@@ -77,20 +79,53 @@ func (r *Repos) Add(input string) (config.Repo, error) {
 	return repo, nil
 }
 
-// ErrHasClone reports a repository whose clone exists on disk. Removing it
-// must list what would be lost first (SPEC §6.5), which arrives with cloning
-// in a later version; until then such a repository is not removed.
-var ErrHasClone = errors.New("this repository has a local clone; remove it from disk with care")
+// RemovalInfo is what removing a repository would delete (SPEC §6.5).
+type RemovalInfo struct {
+	ClonePath string `json:"clonePath"`
+	HasClone  bool   `json:"hasClone"`
+	// Loss lists unpushed commits (on every branch) and uncommitted
+	// changes in the clone.
+	Loss gitx.Loss `json:"loss"`
+}
 
-// Remove takes a repository off the list and deletes its local state folder.
+// RemovalInfo lists what Remove would delete, for the confirmation.
+func (r *Repos) RemovalInfo(owner, name string) (RemovalInfo, error) {
+	clone, err := r.d.Paths.Clone(owner, name)
+	if err != nil {
+		return RemovalInfo{}, fmt.Errorf("remove %s/%s: %w", owner, name, err)
+	}
+	info := RemovalInfo{ClonePath: clone, Loss: gitx.Loss{Commits: []gitx.Commit{}, Changes: []gitx.Change{}}}
+	if _, err := os.Stat(clone); err != nil {
+		return info, nil
+	}
+	info.HasClone = true
+	if !gitx.IsClone(clone) {
+		return info, nil
+	}
+	ctx, cancel := r.app.call(listTimeout)
+	defer cancel()
+	loss, err := gitx.Open(tools.NewGit(r.d.Runner), clone).LossForRemoval(ctx)
+	if err != nil {
+		return info, fmt.Errorf("list what removing %s/%s would lose: %w", owner, name, err)
+	}
+	info.Loss = loss
+	return info, nil
+}
+
+// Remove takes a repository off the list and deletes its clone and its
+// local state folder (SPEC §6.5). The frontend confirms with RemovalInfo
+// first. An open repository is closed first.
 func (r *Repos) Remove(owner, name string) error {
 	clone, err := r.d.Paths.Clone(owner, name)
 	if err != nil {
 		return fmt.Errorf("remove %s/%s: %w", owner, name, err)
 	}
-	if _, err := os.Stat(clone); err == nil {
-		return fmt.Errorf("%w: %s", ErrHasClone, clone)
+	state, err := r.d.Paths.State(owner, name)
+	if err != nil {
+		return fmt.Errorf("remove %s/%s: %w", owner, name, err)
 	}
+	r.app.Session.closeIf(owner, name)
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	l, err := config.LoadRepos(r.d.Paths.Repos())
@@ -101,14 +136,16 @@ func (r *Repos) Remove(owner, name string) error {
 	if err != nil {
 		return fmt.Errorf("remove %s/%s: %w", owner, name, err)
 	}
+	// The clone goes first: if it cannot be deleted (a file open in
+	// another program on Windows), the repository stays on the list and
+	// the user can try again.
+	if err := fsx.RemoveAll(clone); err != nil {
+		return fmt.Errorf("delete the clone of %s/%s: %w", owner, name, err)
+	}
 	if err := config.SaveRepos(r.d.Paths.Repos(), l); err != nil {
 		return fmt.Errorf("remove %s/%s: %w", owner, name, err)
 	}
-	state, err := r.d.Paths.State(owner, name)
-	if err != nil {
-		return fmt.Errorf("remove %s/%s: %w", owner, name, err)
-	}
-	if err := os.RemoveAll(state); err != nil {
+	if err := fsx.RemoveAll(state); err != nil {
 		return fmt.Errorf("delete %s: %w", state, err)
 	}
 	r.d.Logger.Info("repository removed", "repo", owner+"/"+name)

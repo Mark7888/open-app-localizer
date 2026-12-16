@@ -34,6 +34,13 @@ type Deps struct {
 	Runtime  Runtime
 	Logger   *slog.Logger
 	Now      func() time.Time
+	// After waits like time.After; the fetch loop uses it so tests can
+	// drive time (SPEC §7.1). Nil means time.After.
+	After func(time.Duration) <-chan time.Time
+	// CloneURL is where a repository is cloned from. Nil means
+	// https://github.com/<owner>/<name>.git (SPEC §3.4); tests point it at a
+	// local repository.
+	CloneURL func(owner, name string) string
 	// AllowLocalUpdates lets a development build install updates
 	// (OAL_UPDATE_ALLOW_LOCAL=1).
 	AllowLocalUpdates bool
@@ -44,6 +51,7 @@ type App struct {
 	System   *System
 	Settings *Settings
 	Repos    *Repos
+	Session  *Session
 	Updates  *Updates
 
 	// base is the app's lifetime: every call the frontend makes derives its
@@ -62,6 +70,9 @@ func New(d Deps) (*App, error) {
 	}
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	if d.After == nil {
+		d.After = time.After
 	}
 	base, cancel := context.WithCancel(context.Background())
 	a := &App{base: base, cancel: cancel}
@@ -83,7 +94,9 @@ func New(d Deps) (*App, error) {
 
 	a.System = &System{app: a, d: d}
 	a.Settings = &Settings{app: a, d: d, updates: mgr}
-	a.Repos = &Repos{app: a, d: d, gh: github.NewClient(gh), mu: &sync.Mutex{}}
+	reposMu := &sync.Mutex{}
+	a.Session = &Session{app: a, d: d, reposMu: reposMu}
+	a.Repos = &Repos{app: a, d: d, gh: github.NewClient(gh), mu: reposMu}
 	a.Updates = updates
 
 	s, err := config.LoadSettings(d.Paths.Settings())
@@ -95,10 +108,13 @@ func New(d Deps) (*App, error) {
 }
 
 // Shutdown cancels everything still running.
-func (a *App) Shutdown() { a.cancel() }
+func (a *App) Shutdown() {
+	a.cancel()
+	a.Session.Close()
+}
 
 // Bind is what main hands to Wails to generate bindings for.
-func (a *App) Bind() []any { return []any{a.System, a.Settings, a.Repos, a.Updates} }
+func (a *App) Bind() []any { return []any{a.System, a.Settings, a.Repos, a.Session, a.Updates} }
 
 // call returns a context for one frontend call, bounded by timeout.
 func (a *App) call(timeout time.Duration) (context.Context, context.CancelFunc) {

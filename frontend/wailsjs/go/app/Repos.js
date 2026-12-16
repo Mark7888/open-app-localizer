@@ -14,6 +14,10 @@ export function ListAvailable() {
   return window['go']['app']['Repos']['ListAvailable']();
 }
 
+export function RemovalInfo(arg1, arg2) {
+  return window['go']['app']['Repos']['RemovalInfo'](arg1, arg2);
+}
+
 export function Remove(arg1, arg2) {
   return window['go']['app']['Repos']['Remove'](arg1, arg2);
 }

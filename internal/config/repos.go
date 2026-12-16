@@ -98,3 +98,21 @@ func (l RepoList) Remove(owner, name string) (RepoList, error) {
 	l.Repos = slices.Delete(slices.Clone(l.Repos), i, i+1)
 	return l, nil
 }
+
+// Update applies fn to the added repository owner/name, or reports
+// ErrRepoNotAdded.
+func (l RepoList) Update(owner, name string, fn func(*Repo)) (RepoList, error) {
+	i := slices.IndexFunc(l.Repos, func(r Repo) bool { return r.same(owner, name) })
+	if i < 0 {
+		return l, fmt.Errorf("%w: %s/%s", ErrRepoNotAdded, owner, name)
+	}
+	l.Repos = slices.Clone(l.Repos)
+	fn(&l.Repos[i])
+	return l, nil
+}
+
+// SameRepo reports whether owner1/name1 and owner2/name2 name the same
+// repository; GitHub names are case-insensitive.
+func SameRepo(owner1, name1, owner2, name2 string) bool {
+	return Repo{Owner: owner1, Name: name1}.same(owner2, name2)
+}
