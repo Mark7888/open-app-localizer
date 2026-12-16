@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -146,8 +147,13 @@ func TestExtractBinary(t *testing.T) {
 	}
 	b, _ := os.ReadFile(dst)
 	info, _ := os.Stat(dst)
-	if string(b) != "ELF binary" || info.Mode()&0o100 == 0 {
-		t.Errorf("extracted %q with mode %v, want the binary, executable", b, info.Mode())
+	if string(b) != "ELF binary" {
+		t.Errorf("extracted %q, want the binary", b)
+	}
+	// Windows file modes have no executable bit; the Linux applier is the
+	// only caller, and there it must be set.
+	if runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
+		t.Errorf("extracted with mode %v, want it executable", info.Mode())
 	}
 
 	bad := filepath.Join(dir, "bad.tar.gz")
