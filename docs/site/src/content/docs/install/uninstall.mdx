@@ -1,0 +1,42 @@
+---
+title: Uninstall
+description: Remove Open App Localizer and, if you want, its data.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Remove the app
+
+<Tabs syncKey="os">
+  <TabItem label="Windows">
+    If you used the installer, uninstall **Open App Localizer** from
+    **Settings → Apps → Installed apps**. If you used the portable `.exe`,
+    delete it.
+  </TabItem>
+  <TabItem label="macOS">
+    Quit the app and move **Open App Localizer.app** from Applications to the
+    Bin.
+  </TabItem>
+  <TabItem label="Linux">
+    Delete the `open-app-localizer` program (and the link and menu entry, if
+    you made them).
+  </TabItem>
+</Tabs>
+
+## Remove its data
+
+Removing the app leaves its data, so a reinstall picks up where you left off.
+To remove that too, delete the app's folder:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Open App Localizer` |
+| macOS | `~/Library/Application Support/Open App Localizer` |
+| Linux | `~/.config/open-app-localizer` (or `$XDG_CONFIG_HOME/open-app-localizer`) |
+
+It holds your settings, the list of added repositories, the repositories'
+local copies and state, and the logs. Anything you have not pushed to GitHub
+is lost with it.
+
+Your `git` setup and `gh` login belong to those programs and are left as they
+are. To log `gh` out, run `gh auth logout`.

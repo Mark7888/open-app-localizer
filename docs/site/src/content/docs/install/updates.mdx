@@ -1,0 +1,56 @@
+---
+title: Updates and channels
+description: How Open App Localizer updates itself, and the Stable, Beta and Nightly channels.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Open App Localizer never checks for updates on its own. To update, open
+**Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>, or <kbd>⌘</kbd>+<kbd>,</kbd> on a
+Mac), go to **Updates** and press **Check for updates**. If there is a newer
+build, **Download and install** downloads it, checks it, replaces the app and
+restarts it. Your work is on disk, so nothing is lost.
+
+Every build lists its files and their checksums in a manifest signed with the
+project's release key, and the app installs a file only if it matches a
+manifest that the key built into the app verifies.
+
+## Channels
+
+| Channel | What you get |
+|---|---|
+| **Stable** | The newest [release](https://github.com/Mark7888/open-app-localizer/releases). The default. |
+| **Beta** | The newest build of the `master` branch, rebuilt on every change. Newer than Stable, and less tested. |
+| **Nightly** | The build of one commit that you choose, for trying out a pull request or a branch. |
+
+### Nightly
+
+Pick **Nightly**, enter a commit hash (at least seven characters) and press
+**Use this commit**, then **Check for updates**. Nightly builds are downloaded
+from GitHub Actions, which needs a GitHub login: the app asks `gh` for a token
+each time and keeps none.
+
+Before installing, the app shows where the commit came from: its branch or
+pull request, its author and its message, and whether the pull request
+changes the build workflows. If the commit is still being built, it says so;
+check again in a few minutes.
+
+<Aside type="caution" title="Unsigned builds">
+  A pull request from a fork is built without the release key, so its build is
+  unsigned. The app checks it against the checksum GitHub recorded for it, but
+  it cannot tell who made it. It installs such a build only after you tick
+  **I have checked where this build came from**. Install one only if you trust
+  the pull request.
+</Aside>
+
+A build older than the one you run is installed only if you tick **Install the
+older build anyway**.
+
+## When the app cannot update itself
+
+The update check tells you about a new version but offers **Open the download
+page** instead of installing it when:
+
+- on Linux, the app's folder is not writable by you;
+- on macOS, the app is not running from its `.app` bundle;
+- the app is a development build you compiled yourself.

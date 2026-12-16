@@ -1,0 +1,43 @@
+---
+title: Getting started
+description: Install Open App Localizer, check its tools and add your first repository.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Open App Localizer (OAL) keeps the [i18next](https://www.i18next.com/) JSON
+translation files of a GitHub repository in sync with one primary language.
+You edit the primary language as usual; OAL finds what changed and helps you
+bring every other language up to date.
+
+<Aside type="caution">
+  This version covers installing, the first-run checks, settings and updates,
+  and choosing repositories. Opening a repository, the editor and translating
+  come in the next versions. These pages grow with the app.
+</Aside>
+
+<Steps>
+
+1. **Install the tools OAL uses.** OAL works through
+   [`git`](https://git-scm.com/downloads) and the
+   [GitHub CLI](https://cli.github.com/) (`gh`), and `gh` must be logged in to
+   github.com. See [Requirements](/open-app-localizer/install/requirements/).
+
+2. **Install Open App Localizer** on
+   [Windows](/open-app-localizer/install/windows/),
+   [macOS](/open-app-localizer/install/macos/) or
+   [Linux](/open-app-localizer/install/linux/).
+
+3. **Start it.** The first screen checks `git`, `gh` and the `gh` login. Each
+   item that is not ready says what is wrong and how to fix it. Fix them, press
+   **Check again**, then **Continue**.
+
+   ![The first-run screen, with gh missing](../../assets/screenshots/first-run.webp)
+
+4. **Add a repository.** Paste a GitHub link, or pick one of your repositories
+   from the lists. See [Add a repository](/open-app-localizer/guides/add-a-repository/).
+
+</Steps>
+
+The tools are checked again every time the app starts. If one goes missing
+(say `gh` logs out), the checklist comes back until it is fixed.

@@ -1,0 +1,46 @@
+---
+title: Install on Windows
+description: Install Open App Localizer on Windows with the installer or as a portable app.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+First install `git` and the GitHub CLI and log in, as described in
+[Requirements](/open-app-localizer/install/requirements/).
+
+## With the installer
+
+<Steps>
+
+1. Download
+   [`OpenAppLocalizer-Setup.exe`](https://github.com/Mark7888/open-app-localizer/releases/latest/download/OpenAppLocalizer-Setup.exe)
+   from the latest release.
+
+2. Run it. The installer is per user: it needs no administrator rights and
+   installs into `%LOCALAPPDATA%\Programs\Open App Localizer`, with a Start
+   menu shortcut.
+
+3. Start **Open App Localizer** from the Start menu.
+
+</Steps>
+
+## Portable
+
+Download
+[`OpenAppLocalizer-Windows-x64.exe`](https://github.com/Mark7888/open-app-localizer/releases/latest/download/OpenAppLocalizer-Windows-x64.exe),
+put it in a folder you can write to, and run it. It can update itself in
+place as long as that folder stays writable.
+
+<Aside title="Windows protected your PC">
+  The app is not signed with a Windows code-signing certificate yet, so
+  SmartScreen may warn about it the first time. Choose **More info**, then
+  **Run anyway**. Updates installed from inside the app do not show this
+  warning.
+</Aside>
+
+## WebView2
+
+The app's window is drawn by the Microsoft Edge WebView2 Runtime. Windows 11
+and up-to-date Windows 10 include it. If the app does not open, install the
+[Evergreen WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+from Microsoft.

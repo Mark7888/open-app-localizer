@@ -1,0 +1,18 @@
+# Wails build output
+build/bin/
+# The frontend build is embedded into the binary; only the placeholder is kept.
+frontend/dist/*
+!frontend/dist/.gitkeep
+node_modules/
+# Generated at build time (scripts/notices)
+frontend/public/THIRD_PARTY_NOTICES.txt
+# Docs site
+docs/site/dist/
+docs/site/.astro/
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+coverage/
+*.tsbuildinfo

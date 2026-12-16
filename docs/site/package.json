@@ -1,0 +1,20 @@
+{
+  "name": "open-app-localizer-docs",
+  "type": "module",
+  "private": true,
+  "license": "MPL-2.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "~0.43.3",
+    "astro": "~7.5.2",
+    "sharp": "~0.35.6",
+    "starlight-links-validator": "~0.27.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

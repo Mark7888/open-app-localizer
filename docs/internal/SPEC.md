@@ -1137,8 +1137,10 @@ works:
 - `manifest-desktop.json` + `manifest-desktop.json.sig` (ed25519-signed list of
   files and SHA-256 checksums), `SHA256SUMS`
 
-Builds without the signing secrets (forks, PRs) produce an unsigned manifest;
-the updater refuses those builds.
+Builds without the signing secrets (pull requests from forks) produce an
+unsigned manifest. Stable and Beta only ever carry signed builds. On Nightly
+(§20.3) the updater installs an unsigned build only after the user confirms it,
+and checks it against the SHA-256 digest GitHub recorded for the artifact.
 
 ### 20.3 Channels
 
@@ -1147,7 +1149,12 @@ the updater refuses those builds.
   `master` (no token).
 - **Nightly:** the build of one commit the user picks, downloaded from Actions
   artifacts. Needs a token: taken from **`gh auth token`, fresh each time**
-  (§3.3). Shows where the commit came from (branch/PR, author) before installing.
+  (§3.3). Shows where the commit came from (branch/PR, author, message, whether
+  the PR changes `.github/workflows`) before installing. An unsigned build
+  (§20.2) needs an explicit "I have checked where this build came from"; a
+  build older than the running one needs "Install the older build anyway".
+  The commit is entered in Settings (at least 7 hex characters) and resolved
+  to a full SHA through the GitHub API when saved.
 
 The channel picker is in Settings (§18.1), the same as two-place-paste.
 

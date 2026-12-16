@@ -1,0 +1,334 @@
+# Desktop builds: every platform's app, a signed update manifest, and (from
+# master) the rolling Beta release (SPEC §20).
+#
+#   macOS arm64 and x64   OpenAppLocalizer-macOS-<arch>.zip ("Open App Localizer.app")
+#   Windows x64           OpenAppLocalizer-Windows-x64.exe (portable)
+#                         OpenAppLocalizer-Setup.exe (per-user NSIS installer)
+#   Linux amd64 and arm64 OpenAppLocalizer-Linux-<arch>.tar.gz
+#
+# Each run is versioned by scripts/version.sh. The asset names are what the
+# updater looks for (internal/update/platform.go), and the artifact names are
+# how it finds a Nightly build (internal/update/nightly.go): change neither
+# without the other. release.yml calls this workflow to build a release.
+#
+# Signing is conditional. A fork and a pull request have no keys, and a
+# workflow that fails without them is one nobody can run; when the secrets are
+# present the same job signs, and when they are not it says so.
+name: Desktop
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      stamp:
+        description: The build stamp to use instead of the current time.
+        type: string
+        required: false
+        default: ""
+
+# A newer push to a pull request makes the older run pointless, so it is
+# cancelled. A push to master is not: its run ends in publish-beta, and
+# cancelling it could cut that job off between uploads.
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+  # Matches github.com/wailsapp/wails/v2 in go.mod.
+  WAILS_VERSION: v2.17.3
+
+jobs:
+  # One version for the whole run, so every platform's build carries the same one.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      numeric: ${{ steps.version.outputs.numeric }}
+      stamp: ${{ steps.version.outputs.stamp }}
+      channel: ${{ steps.version.outputs.channel }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      # The whole history and every tag: the version comes from the newest
+      # vX.Y.Z tag reachable from this commit.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Compute the version
+        id: version
+        run: scripts/version.sh
+        env:
+          OAL_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          # A pull_request run builds a merge commit; the build is named after
+          # the PR's head commit, which is what the updater looks it up by.
+          OAL_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OAL_STAMP: ${{ inputs.stamp }}
+
+  package:
+    name: ${{ matrix.name }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NUMERIC: ${{ needs.version.outputs.numeric }}
+      STAMP: ${{ needs.version.outputs.stamp }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+      COMMIT: ${{ needs.version.outputs.commit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # `name` is the platform part of every file and artifact name.
+        include:
+          # Two .app bundles rather than one universal one, both built on the
+          # Apple Silicon runner.
+          - os: macos-latest
+            name: macOS-arm64
+            platform: darwin/arm64
+            arch: arm64
+          - os: macos-latest
+            name: macOS-x64
+            platform: darwin/amd64
+            arch: x86_64
+          - os: windows-latest
+            name: Windows-x64
+            platform: windows/amd64
+          - os: ubuntu-22.04
+            name: Linux-amd64
+            platform: linux/amd64
+          - os: ubuntu-22.04-arm
+            name: Linux-arm64
+            platform: linux/arm64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      # Built on the oldest supported Ubuntu so the binary runs on distributions
+      # with an older glibc too. Wails links GTK 3 and WebKitGTK 4.1.
+      - name: Install WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Install the Wails CLI
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@$WAILS_VERSION"
+
+      # The UI builds into frontend/dist, which the binary embeds; its prebuild
+      # step writes the third-party notices the app shows in Settings → About.
+      - name: Build the UI
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          test -f dist/index.html
+          test -s dist/THIRD_PARTY_NOTICES.txt
+
+      # wails.json's productVersion goes into Info.plist and the Windows
+      # resources. Apple and Windows want plain numbers there: X.Y.Z. The full
+      # version, channel and commit go into the binary with -X.
+      - name: Stamp the version
+        run: |
+          jq --arg v "$NUMERIC" '.info.productVersion = $v' wails.json >wails.json.tmp
+          mv wails.json.tmp wails.json
+
+      # -s: the UI is already built. wails build adds -H=windowsgui on Windows.
+      # The macOS deployment target matches LSMinimumSystemVersion.
+      - name: Build the app
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          BI=github.com/Mark7888/open-app-localizer/internal/buildinfo
+          LDFLAGS="-s -w -X $BI.Version=$VERSION -X $BI.Channel=$CHANNEL -X $BI.Commit=$COMMIT -X $BI.Stamp=$STAMP"
+          tags=""
+          if [ "${{ runner.os }}" = Linux ]; then tags="-tags webkit2_41"; fi
+          # shellcheck disable=SC2086 # tags is empty or one flag pair
+          "$(go env GOPATH)/bin/wails" build -s -trimpath -clean -platform "${{ matrix.platform }}" $tags -ldflags "$LDFLAGS"
+          ls -la build/bin
+
+      # ----------------------------------------------------------------- macOS
+      # A cross-build that silently produced the runner's own architecture
+      # would install and run only on the wrong Macs.
+      - name: Check the architecture
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          bin="build/bin/Open App Localizer.app/Contents/MacOS/OpenAppLocalizer"
+          archs=$(lipo -archs "$bin")
+          echo "$bin: $archs"
+          [ "$archs" = "${{ matrix.arch }}" ] || { echo "::error::built $archs, want ${{ matrix.arch }}"; exit 1; }
+
+      # Not optional: Apple Silicon runs nothing unsigned, and the updater
+      # refuses a bundle whose signature does not verify.
+      - name: Sign the .app
+        if: runner.os == 'macOS'
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          APP="build/bin/Open App Localizer.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $STAMP" "$APP/Contents/Info.plist"
+          if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+            codesign --force --deep --options runtime --sign "$MACOS_SIGN_IDENTITY" "$APP"
+          else
+            echo "::notice::no signing identity configured; shipping an ad-hoc signed .app"
+            codesign --force --deep --sign - "$APP"
+          fi
+
+      # ditto keeps the .app wrapper, symlinks and executable bits; an
+      # artifact upload of the directory itself would arrive unwrapped.
+      - name: Zip the .app
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ditto -c -k --keepParent "build/bin/Open App Localizer.app" "dist/OpenAppLocalizer-${{ matrix.name }}.zip"
+          unzip -l "dist/OpenAppLocalizer-${{ matrix.name }}.zip" | grep -q "Open App Localizer.app/Contents/MacOS/OpenAppLocalizer"
+
+      # The same checks the updater makes (internal/update/applier_darwin.go),
+      # so a build every Mac would refuse is never published.
+      - name: Check the zip installs as an update
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/update-check"
+          rm -rf "$check" && mkdir -p "$check"
+          ditto -x -k "dist/OpenAppLocalizer-${{ matrix.name }}.zip" "$check"
+          id=$(plutil -extract CFBundleIdentifier raw -o - "$check/Open App Localizer.app/Contents/Info.plist")
+          [ "$id" = com.mark7888.openapplocalizer ] || { echo "::error::bundle identifier is $id"; exit 1; }
+          codesign --verify --deep --strict "$check/Open App Localizer.app"
+
+      # --------------------------------------------------------------- Windows
+      # The per-user installer for a first install (build/windows/installer.nsi);
+      # updates replace the .exe and never run it. -D, not /D: Git Bash would
+      # rewrite /D… as a path.
+      - name: Build the installer
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp build/bin/OpenAppLocalizer.exe "dist/OpenAppLocalizer-${{ matrix.name }}.exe"
+          makensis="/c/Program Files (x86)/NSIS/makensis.exe"
+          # The Chocolatey feed sometimes answers 504, so a failed install is
+          # retried before it fails the build.
+          for attempt in 1 2 3 4; do
+            [ -x "$makensis" ] && break
+            choco install nsis --yes --no-progress || sleep $((attempt * 15))
+          done
+          [ -x "$makensis" ] || { echo "::error::could not install NSIS"; exit 1; }
+          "$makensis" -V2 \
+            "-DVERSION=$NUMERIC" \
+            "-DSOURCE_EXE=$(cygpath -w "$PWD/build/bin/OpenAppLocalizer.exe")" \
+            "-DOUTFILE=$(cygpath -w "$PWD/dist/OpenAppLocalizer-Setup.exe")" \
+            build/windows/installer.nsi
+          test -f dist/OpenAppLocalizer-Setup.exe
+
+      # ----------------------------------------------------------------- Linux
+      # The updater takes the open-app-localizer entry out of this archive
+      # (internal/update/tarball.go).
+      - name: Pack the tarball
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/open-app-localizer"
+          rm -rf "$stage" && mkdir -p "$stage" dist
+          cp build/bin/OpenAppLocalizer "$stage/open-app-localizer"
+          chmod +x "$stage/open-app-localizer"
+          cp LICENSE "$stage/"
+          cp frontend/dist/THIRD_PARTY_NOTICES.txt "$stage/"
+          tar -C "$RUNNER_TEMP" -czf "dist/OpenAppLocalizer-${{ matrix.name }}.tar.gz" open-app-localizer
+          tar -tzf "dist/OpenAppLocalizer-${{ matrix.name }}.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oal-${{ matrix.name }}-${{ needs.version.outputs.version }}
+          if-no-files-found: error
+          path: dist/
+
+  # One manifest for every file of this run, signed with the update-signing
+  # key (SPEC §20.4). The updater installs nothing whose checksum is not in a
+  # manifest that verifies against the public key compiled into it. A fork's
+  # pull request has no key, so its manifest is unsigned.
+  manifest:
+    name: Manifest
+    needs: [version, package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: oal-*
+          path: dist
+          merge-multiple: true
+
+      - name: Write and sign the manifest
+        run: scripts/manifest.sh desktop dist/manifest dist/OpenAppLocalizer-*
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NUMERIC: ${{ needs.version.outputs.numeric }}
+          STAMP: ${{ needs.version.outputs.stamp }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oal-manifest-${{ needs.version.outputs.version }}
+          path: dist/manifest/
+          if-no-files-found: error
+
+  # A push to master replaces the files of the rolling `channel-beta`
+  # prerelease, which the Beta channel reads with no token (SPEC §20.3). The
+  # only job here that can write to the repository.
+  publish-beta:
+    name: Publish to Beta
+    needs: [version, manifest]
+    if: github.event_name == 'push' && needs.version.outputs.channel == 'beta'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-beta-desktop
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: oal-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        run: scripts/publish-beta.sh desktop dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+          STAMP: ${{ needs.version.outputs.stamp }}

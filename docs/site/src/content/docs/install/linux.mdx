@@ -1,0 +1,78 @@
+---
+title: Install on Linux
+description: Install Open App Localizer on Linux, with the WebKitGTK package for each distribution.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+First install `git` and the GitHub CLI and log in, as described in
+[Requirements](/open-app-localizer/install/requirements/).
+
+## WebKitGTK
+
+The app's window uses GTK 3 and WebKitGTK 4.1. Most desktops have them
+already; if the app does not start, install them:
+
+<Tabs>
+  <TabItem label="Debian and Ubuntu">
+    ```sh
+    sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0
+    ```
+    Ubuntu 22.04 and Debian 12 or newer.
+  </TabItem>
+  <TabItem label="Fedora">
+    ```sh
+    sudo dnf install gtk3 webkit2gtk4.1
+    ```
+  </TabItem>
+  <TabItem label="Arch">
+    ```sh
+    sudo pacman -S gtk3 webkit2gtk-4.1
+    ```
+  </TabItem>
+  <TabItem label="openSUSE">
+    ```sh
+    sudo zypper install libgtk-3-0 libwebkit2gtk-4_1-0
+    ```
+  </TabItem>
+</Tabs>
+
+## Install the app
+
+Download the archive for your machine from the
+[latest release](https://github.com/Mark7888/open-app-localizer/releases/latest):
+`OpenAppLocalizer-Linux-amd64.tar.gz` for x64, or
+`OpenAppLocalizer-Linux-arm64.tar.gz` for arm64. It holds one program,
+`open-app-localizer`, with its license and third-party notices.
+
+Unpack it somewhere in your home folder, for example:
+
+```sh
+mkdir -p ~/.local/share/open-app-localizer ~/.local/bin
+tar -xzf OpenAppLocalizer-Linux-amd64.tar.gz -C ~/.local/share
+ln -sf ~/.local/share/open-app-localizer/open-app-localizer ~/.local/bin/open-app-localizer
+open-app-localizer
+```
+
+The app updates itself in place when the folder it is in is writable by you,
+as it is here. If you put it somewhere only root can write to, such as
+`/opt`, the update check still tells you about new versions, and you replace
+the file yourself.
+
+## A menu entry
+
+To start the app from your desktop's menu, save this as
+`~/.local/share/applications/open-app-localizer.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Open App Localizer
+Comment=Keep i18next translation files in sync
+Exec=open-app-localizer
+Terminal=false
+Categories=Development;
+```
+
+The menu starts programs with a different `PATH` from your terminal's. If `git`
+or `gh` are only on your terminal's `PATH`, write the full path after `Exec=`.

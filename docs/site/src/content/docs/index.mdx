@@ -1,0 +1,43 @@
+---
+title: Open App Localizer
+description: Keep the i18next translation files of a GitHub repository in sync with a primary language.
+template: splash
+hero:
+  tagline: A desktop app that keeps the i18next translation files of a GitHub repository in sync with your primary language, and walks you through every change before anything is committed.
+  image:
+    file: ../../assets/logo.svg
+  actions:
+    - text: Get started
+      link: /open-app-localizer/getting-started/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/Mark7888/open-app-localizer
+      icon: external
+      variant: minimal
+---
+
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Early version">
+  Open App Localizer is being built in stages. This version installs, checks
+  its tools, and lets you pick the repositories you want to work on. Opening a
+  repository and editing its translations arrive in the next versions.
+</Aside>
+
+<CardGrid>
+  <Card title="Your repository, your tools" icon="github">
+    Works on a normal clone of your GitHub repository, using the `git` and
+    GitHub CLI you already have. It stores no GitHub token of its own.
+  </Card>
+  <Card title="Nothing slips through" icon="approve-check">
+    Changes to the primary language are reviewed step by step, and nothing
+    unfinished is ever committed.
+  </Card>
+  <Card title="Translate by hand or with AI" icon="pencil">
+    Fill in translations yourself, or let a model you choose draft and review
+    them for you.
+  </Card>
+  <Card title="Free and open" icon="open-book">
+    Licensed under the Mozilla Public License 2.0. No telemetry.
+  </Card>
+</CardGrid>

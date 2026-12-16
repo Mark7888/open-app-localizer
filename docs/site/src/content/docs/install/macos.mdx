@@ -1,0 +1,53 @@
+---
+title: Install on macOS
+description: Install Open App Localizer on a Mac with the install script or from the zip.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+First install `git` and the GitHub CLI and log in, as described in
+[Requirements](/open-app-localizer/install/requirements/).
+
+## With the install script (recommended)
+
+Run this in Terminal:
+
+```sh
+curl -fsSL https://github.com/Mark7888/open-app-localizer/releases/latest/download/install-macos.sh | sh
+```
+
+The script downloads the build for your Mac (Apple Silicon or Intel), checks
+it against the release's checksum, installs **Open App Localizer.app** into
+`/Applications` (or `~/Applications` if `/Applications` is not writable
+without a password) and opens it. Run it again at any time to update or
+reinstall.
+
+To install the newest Beta build, or a specific version, instead:
+
+```sh
+curl -fsSL https://github.com/Mark7888/open-app-localizer/releases/latest/download/install-macos.sh | OAL_CHANNEL=beta sh
+curl -fsSL https://github.com/Mark7888/open-app-localizer/releases/latest/download/install-macos.sh | OAL_VERSION=0.1.0 sh
+```
+
+## From the zip
+
+<Steps>
+
+1. Download the zip for your Mac from the
+   [latest release](https://github.com/Mark7888/open-app-localizer/releases/latest):
+   `OpenAppLocalizer-macOS-arm64.zip` for Apple Silicon, or
+   `OpenAppLocalizer-macOS-x64.zip` for Intel.
+
+2. Unzip it and move **Open App Localizer.app** to your Applications folder.
+
+3. Open it. macOS refuses the first time, because the app is not notarised by
+   Apple. Open **System Settings → Privacy & Security**, scroll to the message
+   about Open App Localizer, and choose **Open Anyway**.
+
+</Steps>
+
+<Aside>
+  The script avoids step 3: a browser marks what it downloads for Gatekeeper,
+  and `curl` does not. Updates installed from inside the app do not need it
+  either.
+</Aside>
