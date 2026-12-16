@@ -1,4 +1,4 @@
-; NSIS installer for Open App Localizer (SPEC §20.5).
+; NSIS installer for Open App Localizer (SPEC §20.2).
 ;
 ; Per-user, not per-machine: the app runs as one person, keeps its data in
 ; their profile, and updates itself by replacing its own .exe, which it can

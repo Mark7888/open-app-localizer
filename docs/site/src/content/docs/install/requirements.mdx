@@ -1,0 +1,69 @@
+---
+title: Requirements
+description: The operating systems Open App Localizer runs on, and the git and GitHub CLI versions it needs.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Operating systems
+
+| System | Builds | Notes |
+|---|---|---|
+| Windows 10 and 11 | x64 | Needs the Microsoft Edge WebView2 Runtime, which Windows 11 and up-to-date Windows 10 already have. |
+| macOS 11 Big Sur or newer | Apple Silicon and Intel | |
+| Linux | x64 and arm64 | Needs GTK 3 and WebKitGTK 4.1, and glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or anything newer). See [Linux](/open-app-localizer/install/linux/). |
+
+## git and the GitHub CLI
+
+Open App Localizer does all its git and GitHub work through two programs you
+install yourself:
+
+| Program | Minimum version | Used for |
+|---|---|---|
+| [`git`](https://git-scm.com/downloads) | 2.20 | Cloning, committing and pushing your repository. |
+| [GitHub CLI](https://cli.github.com/) (`gh`) | 2.48.0 | Listing your repositories, and signing `git` in to GitHub when it has no credentials of its own. |
+
+`gh` must also be **logged in to github.com**. Only github.com is supported for
+now; GitHub Enterprise Server is not.
+
+The app checks all three at every start. If one is missing, too old or logged
+out, it shows a checklist with what to do and does not go further until
+everything is ready.
+
+<Tabs syncKey="os">
+  <TabItem label="Windows">
+    ```powershell
+    winget install --id Git.Git
+    winget install --id GitHub.cli
+    gh auth login
+    ```
+    Open a new terminal after installing, so `git` and `gh` are on the `PATH`.
+  </TabItem>
+  <TabItem label="macOS">
+    ```sh
+    xcode-select --install   # git, from the Command Line Tools
+    brew install gh          # or: brew install git gh
+    gh auth login
+    ```
+  </TabItem>
+  <TabItem label="Linux">
+    Install `git` with your package manager, and `gh` by following the
+    [GitHub CLI's Linux instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
+    for your distribution. Then:
+    ```sh
+    gh auth login
+    ```
+  </TabItem>
+</Tabs>
+
+When `gh auth login` asks, choose **GitHub.com**. Either protocol works;
+Open App Localizer clones over HTTPS and uses your `gh` login when `git` has
+no credentials for GitHub of its own.
+
+To check what you have:
+
+```sh
+git --version
+gh --version
+gh auth status --hostname github.com
+```

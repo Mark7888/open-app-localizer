@@ -1,0 +1,54 @@
+---
+title: Add a repository
+description: Add the GitHub repositories you want to work on, and remove them again.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Open App Localizer always starts on the **Repositories** screen. At the top are
+the repositories you have added; below them you add more.
+
+![The Repositories screen](../../../assets/screenshots/repository-list.webp)
+
+## Add by link
+
+Paste the repository into **Repository link or owner/name** and press **Add**.
+Any of these work:
+
+- `https://github.com/owner/repo`
+- `github.com/owner/repo`
+- `owner/repo`
+- a link ending in `.git`, or a link to a page inside the repository
+
+The app looks the repository up through `gh`, so you can add any repository
+your GitHub account can see. If it cannot find it, check the spelling, and
+that `gh auth status` shows the account that has access.
+
+## Pick from your repositories
+
+Below the link field, the app lists every repository your GitHub account can
+reach, in three tabs:
+
+- **Own:** repositories you own.
+- **Collaborator:** other people's repositories you were invited to.
+- **Organizations:** repositories you reach through an organization, grouped
+  by organization.
+
+The search box filters all three by name and description. The list is loaded
+from GitHub when the screen opens; the refresh button next to the search box
+loads it again, for example after you create a repository. Press **Add** next
+to a repository to add it. Repositories you have already added say **Added**.
+
+## Open a repository
+
+<Aside type="caution">
+  This version can add repositories but not open them yet. Cloning, branches
+  and the translation editor arrive in the next versions; **Open** shows a
+  note until then.
+</Aside>
+
+## Remove a repository
+
+Press **Remove** next to an added repository and confirm. It is taken off the
+list and its local state is deleted. Nothing on GitHub changes, and you can
+add it again at any time.
