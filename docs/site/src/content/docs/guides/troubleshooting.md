@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: What to do when the checklist will not pass, repositories do not load, or an update fails.
+description: What to do when the checklist will not pass, repositories do not load or clone, git reports a conflict, or an update fails.
 ---
 
 ## The checklist says git or gh is not found
@@ -26,6 +26,36 @@ said. Common causes are no network connection, an expired `gh` login (run
 
 Only repositories your account can see are listed. You can still add any
 repository you have access to by its link.
+
+## A repository cannot be cloned or fetched
+
+The error shown is what `git` said, with any token removed. Common causes:
+
+- **Authentication failed** or **Repository not found:** `git` uses its own
+  login first and, when that fails, `gh`'s. Check `gh auth status`; for an
+  organization with single sign-on, run `gh auth refresh` and authorize it.
+  If you use SSH or a credential manager of your own, make sure it works in
+  a terminal with `git ls-remote https://github.com/<owner>/<repo>`.
+- **No network:** opening still works for a repository that is already
+  cloned; only the fetch fails, shown by a warning next to **Fetched …**.
+- **A large repository** can take a while to clone; the progress bar shows
+  that it is moving. **Cancel** leaves nothing behind.
+
+Press **Try again** once the cause is fixed.
+
+## The folder exists but is not a git clone
+
+The app keeps its clones in `repos/<owner>/<repo>` in the app folder. If
+that folder exists but is not a git clone (for example it was copied there
+by hand, or a clone was interrupted outside the app), the app will not touch
+it. Remove the repository from the list (this deletes the folder) and add it
+again, or delete the folder yourself.
+
+## A pull conflicts, or a push is rejected
+
+See [Branches and pulling](/open-app-localizer/guides/branches-and-pulling/#when-a-pull-conflicts).
+A rejected push means GitHub has commits you do not have: pull, then push
+again.
 
 ## An update fails
 

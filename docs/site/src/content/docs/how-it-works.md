@@ -4,8 +4,9 @@ description: Snapshots, the primary language and the four review steps.
 ---
 
 This page describes the workflow Open App Localizer is built around. The
-current version does not open repositories yet; the steps below arrive over the
-next versions.
+current version clones repositories, sets up projects and handles branches,
+pulling and pushing; snapshots, the review steps and translating arrive over
+the next versions.
 
 ## The primary language
 

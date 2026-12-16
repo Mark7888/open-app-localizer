@@ -1,0 +1,94 @@
+---
+title: Branches and pulling
+description: Fetching, switching and creating branches, pulling, pushing, and what happens when a pull conflicts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Open App Localizer works on a clone of your repository on your computer. The
+top bar of the repository screen shows where that clone stands against
+GitHub.
+
+![The repository top bar](../../../assets/screenshots/repo-top-bar.webp)
+
+## Opening a repository
+
+The first time you open a repository, the app clones it from GitHub, with a
+progress bar. **Cancel** stops the clone and leaves nothing behind; if the
+clone fails, the error from `git` is shown with **Try again**.
+
+![Cloning](../../../assets/screenshots/clone-progress.webp)
+
+After that, opening a repository fetches it and checks out the branch you
+used last.
+
+## Fetching
+
+The app fetches the open repository when you open it, every five minutes
+while it is open, and when you press the refresh button next to **Fetched …**
+(or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd>
+on a Mac). Other repositories are never fetched in the background. When a
+fetch fails, for example because you are offline, a warning appears next to
+the time; hover over it for the reason. Nothing else stops working.
+
+After each fetch the top bar shows:
+
+- **N new commits on origin**, with **Pull**, when GitHub has commits you do
+  not have.
+- **N commits not pushed**, with **Push**, when you have commits GitHub does
+  not. Click the count to list them, with their files.
+- **Not published**, with **Push**, for a branch that is not on GitHub yet.
+
+## Branches
+
+The branch button lists your local branches and those on GitHub together.
+Type to filter the list.
+
+![The branch picker](../../../assets/screenshots/branch-picker.webp)
+
+- **Switching** works like `git checkout`: a branch that is only on GitHub
+  gets a local branch that tracks it. If the clone has uncommitted changes
+  (including unfinished translation work), the app lists them and asks
+  before throwing them away. Commits you have not pushed stay on their
+  branch.
+- **Create branch** creates a branch from the current one and switches to it.
+  It is published to GitHub on the first **Push**.
+
+The app remembers the branch for each repository. Each branch has its own
+`.openapplocalizer.json`, so projects can differ between branches.
+
+## Pulling
+
+**Pull** runs `git pull --rebase --autostash`, whatever your own git settings
+say:
+
+- With no local changes, your branch simply moves forward.
+- Uncommitted changes that do not touch the files that changed on GitHub are
+  kept.
+- Local commits that are not pushed are put on top of the new commits.
+
+### When a pull conflicts
+
+If `git` cannot do the pull cleanly, the app undoes it, so the clone is
+exactly as it was before, and shows what `git` said.
+
+![The conflict dialog](../../../assets/screenshots/conflict-dialog.webp)
+
+- **Force pull** makes your branch exactly what is on GitHub. First the app
+  lists everything that would be lost: unpushed commits, changed and deleted
+  files, and new files. Nothing happens until you confirm.
+- **Cancel** shows the path of the clone, with **Open folder** and **Copy
+  path**, so you can resolve the conflict with your own git tool. Open App
+  Localizer is not a git client. It checks the clone again on the next fetch.
+
+## Pushing
+
+**Push** sends your commits to GitHub; a branch that is not published yet is
+published and tracked. If GitHub refuses the push because it has new commits,
+the app fetches and shows them: pull first, then push again.
+
+<Aside>
+  The app uses the `git` and `gh` on your computer. If `git` has no GitHub
+  login of its own, the app lends it `gh`'s for that one command. See
+  [Privacy](/open-app-localizer/reference/privacy/#tokens-and-keys).
+</Aside>

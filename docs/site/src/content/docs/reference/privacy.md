@@ -11,7 +11,9 @@ use of it anywhere.
 The app only reaches the network:
 
 - **GitHub, through `git` and `gh`:** to check your login, list and look up
-  repositories, and (in later versions) to clone, fetch and push.
+  repositories, and to clone, fetch, pull and push the repositories you
+  open. The open repository is fetched every five minutes; no other
+  repository is fetched in the background.
 - **GitHub, for updates, and only when you press Check for updates:** the
   releases of this project, or for the Nightly channel the GitHub Actions
   build of the commit you chose.
