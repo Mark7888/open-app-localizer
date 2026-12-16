@@ -30,7 +30,7 @@
 // already has Node, such as the frontend build.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -320,5 +320,8 @@ if (opts.maven) {
   groups.push({ heading: "Android libraries", components });
   if (appendix.length > 0) groups.push({ heading: "License texts", components: appendix });
 }
+// The output folder may not exist yet: frontend/public holds only this
+// generated (and ignored) file, so a fresh checkout has no such folder.
+mkdirSync(dirname(resolve(opts.out)), { recursive: true });
 writeFileSync(opts.out, render(opts, groups));
 console.log(`notices: wrote ${opts.out}`);

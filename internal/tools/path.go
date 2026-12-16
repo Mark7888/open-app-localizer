@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -32,7 +31,7 @@ func ExtendedPath(goos string, getenv func(string) string) string {
 	case "darwin":
 		extra = []string{"/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"}
 		if home != "" {
-			extra = append(extra, filepath.Join(home, ".local", "bin"))
+			extra = append(extra, home+"/.local/bin")
 		}
 	case "windows":
 		for _, v := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
