@@ -41,6 +41,11 @@ linters:
     presets:
       - common-false-positives
       - std-error-handling
+    # npm packages sometimes ship Go sources (flatted does), and ./... has no
+    # rule that skips node_modules.
+    paths:
+      - frontend/node_modules
+      - docs/site/node_modules
     rules:
       # Tests may be blunter than production code.
       - path: _test\.go

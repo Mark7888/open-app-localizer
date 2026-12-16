@@ -1,0 +1,53 @@
+# CodeQL code scanning for JavaScript and TypeScript, as an advanced setup.
+# Each language has its own workflow so it runs only when its files change; the
+# weekly schedule ignores the path filters and re-analyses everything, so new
+# queries still reach code nobody has touched.
+#
+# Default setup must be off in the repository settings for these results to
+# be accepted.
+name: CodeQL (JavaScript and TypeScript)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "frontend/**"
+      - "scripts/**/*.mjs"
+      - "docs/site/**"
+      - ".github/workflows/codeql-javascript.yml"
+  pull_request:
+    branches: [master]
+    paths:
+      - "frontend/**"
+      - "scripts/**/*.mjs"
+      - "docs/site/**"
+      - ".github/workflows/codeql-javascript.yml"
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:javascript-typescript"

@@ -1,0 +1,133 @@
+# Release: a vX.Y.Z tag becomes a GitHub Release (SPEC §20.2).
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# The build is the ordinary desktop workflow, called rather than copied. A tag
+# with a pre-release suffix (v0.2.0-rc.1) makes a pre-release, which "latest"
+# (and so the Stable channel) never points at.
+#
+# Asset names are the same in every release, so the newest is always at
+#   https://github.com/Mark7888/open-app-localizer/releases/latest/download/<name>
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+# Per tag: a re-pushed tag waits for the run already building it instead of
+# cancelling it half-published.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      stamp: ${{ steps.version.outputs.stamp }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # A release is built from master's history, never from a side branch
+      # that happens to carry a tag.
+      - name: Check the tag is on the default branch
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse "$GITHUB_REF_NAME^{commit}")
+          if [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF_NAME points at $commit, but the run is for $GITHUB_SHA"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit" "origin/$DEFAULT_BRANCH"; then
+            echo "::error::$GITHUB_REF_NAME ($commit) is not on $DEFAULT_BRANCH; release only from $DEFAULT_BRANCH"
+            exit 1
+          fi
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+      - name: Compute the version
+        id: version
+        run: scripts/version.sh
+        env:
+          OAL_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+  # A called workflow's jobs get no more than the caller job holds, and the
+  # check covers jobs that will be skipped too: desktop.yml's publish-beta
+  # writes (skipped here, since a tag build is stable).
+  desktop:
+    name: Desktop
+    needs: version
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop.yml
+    with:
+      stamp: ${{ needs.version.outputs.stamp }}
+    secrets: inherit
+
+  publish:
+    name: Publish
+    needs: [version, desktop]
+    runs-on: ubuntu-latest
+    # The only job in a release that can write to the repository.
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Exact names, so nothing from another run can slip into a release.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: oal-*-${{ needs.version.outputs.version }}
+          path: dist
+          merge-multiple: true
+
+      - name: Stage the release files
+        run: |
+          set -euo pipefail
+          for f in OpenAppLocalizer-macOS-arm64.zip OpenAppLocalizer-macOS-x64.zip \
+            OpenAppLocalizer-Windows-x64.exe OpenAppLocalizer-Setup.exe \
+            OpenAppLocalizer-Linux-amd64.tar.gz OpenAppLocalizer-Linux-arm64.tar.gz \
+            manifest-desktop.json manifest-desktop.json.sig; do
+            if [ ! -f "dist/$f" ]; then
+              echo "::error::dist/$f is missing; a release is only published complete and signed"
+              exit 1
+            fi
+          done
+          got_channel=$(jq -r .channel dist/manifest-desktop.json)
+          got_version=$(jq -r .version dist/manifest-desktop.json)
+          if [ "$got_channel" != stable ] || [ "$got_version" != "$VERSION" ]; then
+            echo "::error::manifest-desktop.json is $got_channel $got_version, want stable $VERSION"
+            exit 1
+          fi
+          cp build/darwin/install-macos.sh dist/
+          (cd dist && sha256sum -- * >SHA256SUMS)
+          ls -l dist
+
+      # Re-running a release fills in one that already exists rather than failing.
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            flags=()
+            [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --verify-tag --generate-notes --title "Open App Localizer $VERSION" "${flags[@]}"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}

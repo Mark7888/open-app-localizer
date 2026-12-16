@@ -1,0 +1,54 @@
+# The release tooling's own checks: the shell scripts every build depends on
+# for its version, its manifest and its notices (SPEC §20).
+#
+# A broken version.sh breaks every other workflow at once, so it is linted and
+# tested on its own whenever it changes.
+name: Scripts
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "scripts/**"
+      - "build/darwin/*.sh"
+      - ".github/workflows/scripts.yml"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "build/darwin/*.sh"
+      - ".github/workflows/scripts.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: scripts-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      # ShellCheck is preinstalled on the Ubuntu runners.
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh build/darwin/*.sh
+
+      - name: Test version.sh
+        run: scripts/version_test.sh
+
+      - name: Test manifest.sh
+        run: scripts/manifest_test.sh
+
+      - name: Test publish-beta.sh
+        run: scripts/publish-beta_test.sh
+
+      - name: Test the notices generator
+        run: scripts/notices_test.sh
