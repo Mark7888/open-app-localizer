@@ -193,7 +193,9 @@ function npmComponents(dir) {
   for (const [key, entry] of Object.entries(lock.packages)) {
     // "" is the project itself; dev and devOptional never reach a build; a
     // link points at a workspace member, which is our own code.
-    if (key === "" || entry.dev || entry.devOptional || entry.link) continue;
+    // An extraneous entry is left over from an earlier install and is in no
+    // dependency's tree, so it never reaches a build either.
+    if (key === "" || entry.dev || entry.devOptional || entry.link || entry.extraneous) continue;
     const pkgDir = join(dir, key);
     if (!existsSync(pkgDir)) {
       // An optional package for another platform is not installed here.
