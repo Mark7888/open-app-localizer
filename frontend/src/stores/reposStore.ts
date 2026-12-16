@@ -13,7 +13,6 @@ interface ReposState {
   loadAdded: () => Promise<void>;
   loadAvailable: () => Promise<void>;
   add: (input: string) => Promise<boolean>;
-  remove: (owner: string, name: string) => Promise<void>;
 }
 
 export const useReposStore = create<ReposState>((set, get) => ({
@@ -56,15 +55,6 @@ export const useReposStore = create<ReposState>((set, get) => ({
       return false;
     } finally {
       set({ adding: false });
-    }
-  },
-
-  remove: async (owner, name) => {
-    try {
-      await api.repos.remove(owner, name);
-      await get().loadAdded();
-    } catch (e) {
-      set({ addedError: errorMessage(e) });
     }
   },
 }));

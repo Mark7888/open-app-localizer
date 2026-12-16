@@ -1,20 +1,23 @@
 import { Button, Dialog, Portal } from "@chakra-ui/react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 interface Props {
   open: boolean;
   title: string;
-  body: string;
+  body: ReactNode;
   confirmLabel: string;
+  /** Shows the confirm button as working and disables it. */
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /** A yes/no question before something that cannot be undone (SPEC §7). */
-export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, body, confirmLabel, loading, onConfirm, onCancel }: Props) {
   const { t } = useTranslation();
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => !e.open && onCancel()} role="alertdialog">
+    <Dialog.Root scrollBehavior="inside" open={open} onOpenChange={(e) => !e.open && onCancel()} role="alertdialog">
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -27,7 +30,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCa
               <Button variant="outline" onClick={onCancel}>
                 {t("app.cancel")}
               </Button>
-              <Button colorPalette="red" onClick={onConfirm}>
+              <Button colorPalette="red" loading={loading} onClick={onConfirm}>
                 {confirmLabel}
               </Button>
             </Dialog.Footer>

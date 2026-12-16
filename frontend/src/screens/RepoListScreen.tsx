@@ -19,7 +19,7 @@ import { RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AvailableRepo, Repo } from "../api";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { RemoveRepoDialog } from "../components/repo/RemoveRepoDialog";
 import { TopBar } from "../components/TopBar";
 import { useAppStore } from "../stores/appStore";
 import { isAdded, useReposStore } from "../stores/reposStore";
@@ -28,10 +28,9 @@ function AddedRepos() {
   const { t } = useTranslation();
   const added = useReposStore((s) => s.added);
   const error = useReposStore((s) => s.addedError);
-  const remove = useReposStore((s) => s.remove);
+  const loadAdded = useReposStore((s) => s.loadAdded);
   const navigate = useAppStore((s) => s.navigate);
   const [removing, setRemoving] = useState<Repo | null>(null);
-  const removingName = removing ? `${removing.owner}/${removing.name}` : "";
 
   return (
     <Stack gap="3">
@@ -69,17 +68,17 @@ function AddedRepos() {
           </Card.Body>
         </Card.Root>
       ))}
-      <ConfirmDialog
-        open={removing !== null}
-        title={t("repos.removeTitle", { repo: removingName })}
-        body={t("repos.removeBody", { repo: removingName })}
-        confirmLabel={t("repos.removeConfirm")}
-        onCancel={() => setRemoving(null)}
-        onConfirm={() => {
-          if (removing) void remove(removing.owner, removing.name);
-          setRemoving(null);
-        }}
-      />
+      {removing && (
+        <RemoveRepoDialog
+          owner={removing.owner}
+          name={removing.name}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            setRemoving(null);
+            void loadAdded();
+          }}
+        />
+      )}
     </Stack>
   );
 }
