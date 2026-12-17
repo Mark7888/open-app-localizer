@@ -24,10 +24,28 @@ import (
 	"github.com/Mark7888/open-app-localizer/internal/tools"
 )
 
-// gitEnv keeps the user's own git config out of the helper commands and
-// gives them an identity.
+// TestMain keeps the machine's git config away from every git process in
+// these tests, the app's own included (they inherit the environment). The
+// Windows CI runners set core.autocrlf=true system-wide, which would turn
+// checked-out files into CRLF and make the helper commands, which saw a
+// different config, commit them as changed.
+func TestMain(m *testing.M) {
+	for k, v := range map[string]string{
+		"GIT_CONFIG_NOSYSTEM": "1",
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
+		"GIT_CONFIG_COUNT":    "1",
+		"GIT_CONFIG_KEY_0":    "core.autocrlf",
+		"GIT_CONFIG_VALUE_0":  "false",
+	} {
+		if err := os.Setenv(k, v); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
+
+// gitEnv gives the helper commands an identity.
 var gitEnv = []string{
-	"GIT_CONFIG_NOSYSTEM=1",
 	"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
 	"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
 }
