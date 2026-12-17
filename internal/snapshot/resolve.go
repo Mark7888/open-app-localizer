@@ -357,3 +357,61 @@ func (m *Model) Absent() int {
 	}
 	return n
 }
+
+// PluralGroup lists the tokens lang's file should have for the primary
+// token at p: every form of a plural key that lang uses, or p alone (SPEC
+// §9.6). Nil when the primary has no such token.
+func (m *Model) PluralGroup(lang, ns string, p i18n.Path) []i18n.Path {
+	exp := m.Expected(lang, ns)
+	if exp == nil {
+		return nil
+	}
+	if pk, ok := i18n.SplitPlural(p.Last()); ok {
+		// The primary's form may be one lang does not use (ja has only
+		// "other"): any form of the group finds the others.
+		for _, k := range i18n.Lookup(exp, p.Parent()).Keys() {
+			if q, ok := i18n.SplitPlural(k); ok && q.Base == pk.Base && q.Ordinal == pk.Ordinal {
+				return pluralGroup(exp, p.Parent().Child(k))
+			}
+		}
+		return nil
+	}
+	return pluralGroup(exp, p)
+}
+
+// Value is a token's new value for SetValues.
+type Value struct {
+	NS   string
+	Path i18n.Path
+	// Value nil writes null.
+	Value *string
+}
+
+// SetValues writes several tokens of a language, each file once.
+func (m *Model) SetValues(w Writer, lang string, values []Value) error {
+	var c changed
+	var errs []error
+	for _, v := range values {
+		f, err := m.file(lang, v.NS)
+		if err == nil {
+			err = writable(f)
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		n := i18n.NewNull()
+		if v.Value != nil {
+			n = i18n.NewString(*v.Value)
+		}
+		if f.Tree == nil {
+			f.Tree = i18n.NewObject()
+		}
+		if err := i18n.SetAt(f.Tree, v.Path, n, m.order(lang, v.NS)); err != nil {
+			errs = append(errs, fmt.Errorf("set %s: %w", v.Path.Dotted(), err))
+			continue
+		}
+		c.file(f)
+	}
+	return errors.Join(append(errs, m.save(w, c))...)
+}

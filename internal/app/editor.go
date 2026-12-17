@@ -301,6 +301,8 @@ type EditorOverview struct {
 	UI config.UIState `json:"ui"`
 	// Resolve is the stepper (SPEC §12).
 	Resolve resolve.State `json:"resolve"`
+	// AI are the AI statuses of tokens since the last Apply (SPEC §14.4).
+	AI []Badge `json:"ai"`
 }
 
 // Editor is the service behind the two-pane editor (SPEC §11): the file
@@ -380,13 +382,24 @@ func (e *Editor) record(what string, fn func(rs *repoSession, m *snapshot.Model,
 }
 
 func (e *Editor) overview(rs *repoSession, m *snapshot.Model) EditorOverview {
-	o := editor.BuildOverview(m, rs.ed.problems)
 	sess := e.loadUI(rs)
+	problems := e.problems(rs, m, sess)
+	o := editor.BuildOverview(m, problems)
 	return EditorOverview{
 		ProjectID: rs.ed.projectID, Languages: o.Languages, Strays: o.Strays, Problems: o.Problems,
 		Unfinished: o.Unfinished, Collision: o.Collision, Namespaced: o.Namespaced, UI: sess.UI,
-		Resolve: resolve.Compute(m, rs.ed.problems, sess),
+		Resolve: resolve.Compute(m, problems, sess), AI: badges(sess),
 	}
+}
+
+// problems are the project's problems with the AI reviewer's rejections
+// added (SPEC §13).
+func (e *Editor) problems(rs *repoSession, m *snapshot.Model, sess config.SessionState) []validate.Problem {
+	rejected := rejectedProblems(m, sess)
+	if len(rejected) == 0 {
+		return rs.ed.problems
+	}
+	return append(slices.Clone(rs.ed.problems), rejected...)
 }
 
 // sessionPath is the session file of the selected project on the current
@@ -433,7 +446,7 @@ func (e *Editor) View(lang string) (editor.View, error) {
 	var v editor.View
 	err := e.withProject(func(rs *repoSession, m *snapshot.Model) error {
 		var err error
-		v, err = editor.BuildView(m, lang, rs.ed.problems)
+		v, err = editor.BuildView(m, lang, e.problems(rs, m, e.loadUI(rs)))
 		return wrap("show "+lang, err)
 	})
 	return v, err

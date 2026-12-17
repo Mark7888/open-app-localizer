@@ -13,4 +13,7 @@ const (
 	// project's files changed (outside OAL, or after a branch switch, pull
 	// or config change): the editor re-reads its overview and rows.
 	EventEditorChanged = "editor:changed"
+	// EventAIChanged carries an AIRunState whenever an AI run's progress
+	// changes (SPEC §14.8).
+	EventAIChanged = "ai:changed"
 )

@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Mark7888/open-app-localizer/internal/i18n"
@@ -144,5 +145,46 @@ func TestApproveKnownSkipsUnknownKeys(t *testing.T) {
 	}
 	if got := oneLine(read(t, dir, ".openapplocalizer/de.json")); got != `{"a": "neu"}` {
 		t.Errorf("de snapshot = %s", got)
+	}
+}
+
+func TestPluralGroupAndSetValues(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"en.json": `{"items_one":"{{count}} item","items_other":"{{count}} items","title":"Hi"}`,
+		"ru.json": `{"title":"Привет"}`,
+		"ja.json": `{}`,
+	})
+	m := load(t, dir, project.LayoutFlat)
+	ids := func(ps []i18n.Path) string {
+		var out []string
+		for _, p := range ps {
+			out = append(out, p.Dotted())
+		}
+		return strings.Join(out, ",")
+	}
+	tests := []struct {
+		lang, path, want string
+	}{
+		{"ru", "items_one", "items_one,items_few,items_many,items_other"},
+		{"ja", "items_one", "items_other"},
+		{"ru", "title", "title"},
+		{"ru", "nope", ""},
+	}
+	for _, tt := range tests {
+		if got := ids(m.PluralGroup(tt.lang, "", i18n.Path{tt.path})); got != tt.want {
+			t.Errorf("PluralGroup(%s, %s) = %q, want %q", tt.lang, tt.path, got, tt.want)
+		}
+	}
+
+	one, other := "{{count}} штука", "{{count}} штук"
+	if err := m.SetValues(DiskWriter{}, "ru", []Value{{Path: i18n.Path{"items_one"}, Value: &one}, {Path: i18n.Path{"items_other"}, Value: &other}, {Path: i18n.Path{"items_few"}}}); err != nil {
+		t.Fatal(err)
+	}
+	b := read(t, dir, "ru.json")
+	// Written once, in the primary's order, with the plural forms Russian uses.
+	if got, want := b, "{\n  \"items_one\": \"{{count}} штука\",\n  \"items_few\": null,\n  \"items_other\": \"{{count}} штук\",\n  \"title\": \"Привет\"\n}"; got != want {
+		t.Errorf("ru.json = %q, want %q", got, want)
 	}
 }

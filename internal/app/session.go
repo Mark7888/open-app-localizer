@@ -135,6 +135,12 @@ type repoSession struct {
 
 	// ed is the editor: the selected project's model and the watcher.
 	ed editorState
+
+	// ai is the current or last AI run; aiWG waits for a running one
+	// when the repository closes.
+	aiMu sync.Mutex
+	ai   *aiRun
+	aiWG sync.WaitGroup
 }
 
 // update changes the state and sends it to the frontend.
@@ -457,6 +463,7 @@ func (s *Session) Close() {
 	}
 	rs.cancel()
 	<-rs.loopDone
+	rs.aiWG.Wait()
 	rs.stopEditor()
 }
 

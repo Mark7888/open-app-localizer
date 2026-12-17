@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"io/fs"
+
+	"github.com/Mark7888/open-app-localizer/internal/ai"
 )
 
 // Theme is the UI theme (SPEC §19).
@@ -40,11 +42,14 @@ type Settings struct {
 	// SingleLineCells turns off growing editor cells into multi-line text
 	// areas; cells stay one line and show ↵ for line breaks (SPEC §11.6).
 	SingleLineCells bool `json:"singleLineCells"`
+	// AI holds the default models, their Advanced options and the default
+	// max rounds (SPEC §14.2, §18.1). Repositories may override them.
+	AI ai.Config `json:"ai"`
 }
 
 // DefaultSettings are the settings of a fresh install.
 func DefaultSettings() Settings {
-	return Settings{Version: settingsVersion, Theme: ThemeSystem, UpdateChannel: ChannelStable}
+	return Settings{Version: settingsVersion, Theme: ThemeSystem, UpdateChannel: ChannelStable, AI: ai.Config{}.Normalize()}
 }
 
 // Normalize replaces values this build does not know with their defaults.
@@ -60,6 +65,7 @@ func (s Settings) Normalize() Settings {
 	default:
 		s.UpdateChannel = ChannelStable
 	}
+	s.AI = s.AI.Normalize()
 	return s
 }
 

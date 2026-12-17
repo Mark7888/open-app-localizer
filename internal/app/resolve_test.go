@@ -154,8 +154,8 @@ func TestManualRound(t *testing.T) {
 	if o.Resolve.Current != resolve.StepTranslations || len(o.Resolve.Translations) != 1 {
 		t.Fatalf("step 4 expected: %+v", o.Resolve)
 	}
-	if _, err := a.Editor.StartTranslations([]ModeChoice{{NS: "common", Path: id("bye"), Lang: "de", Mode: ModeAutomatic}}); !errors.Is(err, ErrNoAI) {
-		t.Errorf("automatic: err = %v, want %v", err, ErrNoAI)
+	if _, err := a.Editor.StartTranslations([]ModeChoice{{NS: "common", Path: id("bye"), Lang: "de", Mode: "magic"}}); err == nil {
+		t.Error("an unknown mode was accepted")
 	}
 	if o, err = a.Editor.StartTranslations([]ModeChoice{{NS: "common", Path: id("bye"), Lang: "de", Mode: ModeManual}}); err != nil {
 		t.Fatal(err)

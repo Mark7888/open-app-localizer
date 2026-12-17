@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 
 	s, err := LoadSettings(path)
-	if err != nil || s != DefaultSettings() {
+	if err != nil || !reflect.DeepEqual(s, DefaultSettings()) {
 		t.Fatalf("missing file: got %+v, %v; want defaults", s, err)
 	}
 
@@ -77,7 +78,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := LoadSettings(path)
-	if err != nil || got != s {
+	if err != nil || !reflect.DeepEqual(got, s) {
 		t.Errorf("round trip: got %+v, %v; want %+v", got, err, s)
 	}
 }
@@ -99,7 +100,7 @@ func TestSettingsNormalizeAndInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, err = LoadSettings(broken)
-	if err == nil || s != DefaultSettings() {
+	if err == nil || !reflect.DeepEqual(s, DefaultSettings()) {
 		t.Errorf("broken file: got %+v, %v; want defaults and an error", s, err)
 	}
 	if b, _ := os.ReadFile(broken); string(b) != "{" {

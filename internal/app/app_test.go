@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -162,7 +163,7 @@ func TestSettingsSave(t *testing.T) {
 	t.Parallel()
 	a, rt, _ := newTestApp(t, fakeRunner{})
 	st := a.Settings.Get()
-	if st.Problem != "" || st.Settings != config.DefaultSettings() {
+	if st.Problem != "" || !reflect.DeepEqual(st.Settings, config.DefaultSettings()) {
 		t.Fatalf("fresh settings: %+v", st)
 	}
 	next := st.Settings
@@ -171,7 +172,7 @@ func TestSettingsSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := a.Settings.Get().Settings; got != saved {
+	if got := a.Settings.Get().Settings; !reflect.DeepEqual(got, saved) {
 		t.Errorf("read back %+v, want %+v", got, saved)
 	}
 	if v := a.Updates.Status(); v.Channel != config.ChannelBeta {
