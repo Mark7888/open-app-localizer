@@ -43,11 +43,17 @@ export default defineConfig({
 				},
 				{
 					label: 'Using Open App Localizer',
-					items: ['guides/add-a-repository', 'guides/settings', 'guides/troubleshooting'],
+					items: [
+						'guides/add-a-repository',
+						'guides/set-up-a-project',
+						'guides/branches-and-pulling',
+						'guides/settings',
+						'guides/troubleshooting',
+					],
 				},
 				{
 					label: 'Reference',
-					items: ['reference/privacy', 'reference/faq'],
+					items: ['reference/config-file', 'reference/privacy', 'reference/faq'],
 				},
 				{
 					label: 'Contributing',

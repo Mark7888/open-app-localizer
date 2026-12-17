@@ -1,0 +1,92 @@
+---
+title: Set up a project
+description: Tell Open App Localizer where your translation files are, with one project or several.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A **project** is one folder of i18next translation files, with its own
+languages and its own **primary language**: the language you write first,
+which every other language is translated from. Most repositories have one
+project. A monorepo with a web app and a mobile app can have one for each;
+they are reviewed and committed separately.
+
+Projects are stored in `.openapplocalizer.json` at the root of the
+repository, so everyone who opens the repository in Open App Localizer gets
+the same setup (see [the reference](/open-app-localizer/reference/config-file/)).
+
+## First setup
+
+When you open a repository that has no `.openapplocalizer.json` on the
+current branch, the app shows **Set up translations**.
+
+![Choosing folders](../../../assets/screenshots/project-setup.webp)
+
+1. **Choose the folders.** Under **Suggested folders** the app lists every
+   folder that looks like it holds translations: folders with files named
+   like language codes (`en.json`, `pt-BR.json`), or with language-code
+   folders that hold JSON files (`en/common.json`). If there is only one,
+   it is already ticked. Under **All folders** you can pick any folder of the
+   repository yourself. Tick one folder per project, then press **Next**.
+2. **Check each project.** For every folder:
+
+   ![Checking a project](../../../assets/screenshots/project-setup-configure.webp)
+
+   - **Layout:** the detected layout, which you can change. **Flat** is one
+     file per language (`locales/en.json`); **Namespaced** is one folder per
+     language with one file per namespace (`locales/en/common.json`). A folder
+     that has both language files and language folders cannot be a project;
+     the app says so and you choose another folder.
+   - **Primary language:** one of the languages found in the folder; English
+     is suggested when it is there.
+   - **Name:** taken from the folder path, skipping generic names
+     (`apps/web/public/locales` becomes `web`). Change it if you like.
+   - **Keys:** whether a dot in a key nests it (`"home.title"` is `title`
+     inside `home`, the i18next default) or is part of the key (your i18next
+     setup sets `keySeparator: false`).
+3. **Save projects.** The settings are written to `.openapplocalizer.json` in
+   the clone. They are committed with your first Apply.
+
+<Aside>
+  Folder and file names must be language codes exactly as BCP 47 writes them,
+  with hyphens: `pt-BR`, `zh-Hant`. Names with underscores (`pt_BR.json`) or
+  that are not language codes are listed as ignored.
+</Aside>
+
+## Switch between projects
+
+When a repository has several projects, the dropdown next to the repository
+name switches between them. The app remembers the last one for each
+repository.
+
+## Change projects later
+
+The sliders button in the top bar opens **Repository settings**.
+
+![Repository settings](../../../assets/screenshots/repo-settings.webp)
+
+- **Add project** runs the setup above for more folders. Project folders
+  cannot be the same or inside one another.
+- **Edit** changes a project's name, folder, layout, primary language or key
+  separator. After changing the folder, the snapshots are expected in the new
+  folder. Changing the primary language rebuilds the snapshots the next time
+  the project opens.
+- **Remove** takes the project out of `.openapplocalizer.json`. Tick **Also
+  delete its snapshot folder** to delete its `.openapplocalizer/` folder too.
+  Language files are never deleted.
+
+Like the first setup, every change is saved to `.openapplocalizer.json` in
+the clone and committed with the next Apply.
+
+## When a project's folder is gone
+
+If a commit moved or deleted a project's folder, the project is shown as
+**folder missing**. Choose **Relocate…** and pick the folder where the
+language files are now: if the project's `.openapplocalizer/` snapshot folder
+was left at the old place, it moves along. Or choose **Remove project**.
+
+## When .openapplocalizer.json cannot be read
+
+If the file is not valid JSON, or was written by a newer version of the app,
+the repository screen shows the error and the app does not touch the file.
+Fix it in the clone (the path is shown) or on GitHub and pull.

@@ -6,7 +6,8 @@
     "settings": "Settings",
     "cancel": "Cancel",
     "close": "Close",
-    "retry": "Try again"
+    "retry": "Try again",
+    "copy": "Copy"
   },
   "theme": {
     "label": "Theme",
@@ -95,11 +96,182 @@
       "noMatch": "No repository matches \"{{query}}\".",
       "private": "Private",
       "loadError": "Your repositories could not be listed"
-    }
+    },
+    "removeBodyClone": "This deletes the local clone at {{path}}, including unpushed commits and uncommitted changes, and takes {{repo}} off the list. Nothing on GitHub changes.",
+    "removeNothingLost": "Everything in the clone is pushed: nothing is lost.",
+    "removeLoading": "Checking the clone for unpushed work…"
   },
   "repo": {
-    "notYetTitle": "Opening repositories comes next",
-    "notYet": "This version can add repositories but not open them yet. Cloning, branches and the translation editor arrive in the next versions of Open App Localizer."
+    "back": "Repositories",
+    "settings": "Repository settings",
+    "closeSettings": "Back to the repository",
+    "opening": "Opening {{repo}}…",
+    "cloning": {
+      "title": "Cloning {{repo}}",
+      "intro": "The first time you open a repository, Open App Localizer clones it to your computer. This can take a while for a large repository.",
+      "starting": "Starting…",
+      "phase": "{{phase}}: {{percent}}%",
+      "cancel": "Cancel",
+      "failedTitle": "The repository could not be cloned",
+      "failedTitleOpen": "The repository could not be opened",
+      "retry": "Try again"
+    },
+    "path": {
+      "label": "Local clone",
+      "openFolder": "Open folder",
+      "copyPath": "Copy path",
+      "copied": "Copied"
+    },
+    "fetch": {
+      "now": "Fetch now",
+      "nowShortcut": "Fetch now ({{shortcut}})",
+      "fetching": "Fetching…",
+      "fetched": "Fetched {{time}}",
+      "never": "Not fetched yet",
+      "failed": "The last fetch failed",
+      "justNow": "just now"
+    },
+    "remote": {
+      "behind_one": "{{count}} new commit on origin",
+      "behind_other": "{{count}} new commits on origin",
+      "ahead_one": "{{count}} commit not pushed",
+      "ahead_other": "{{count}} commits not pushed",
+      "notPublished": "Not published",
+      "upToDate": "Up to date with {{upstream}}",
+      "pull": "Pull",
+      "push": "Push",
+      "pushRejected": "The push was rejected because origin has commits you do not have yet. Pull first, then push again."
+    },
+    "branch": {
+      "label": "Branch",
+      "detached": "No branch",
+      "search": "Find a branch",
+      "remoteOnly": "on origin",
+      "localOnly": "local only",
+      "current": "current",
+      "none": "No branch matches.",
+      "create": "Create branch",
+      "createFrom": "Create a new branch from {{branch}}",
+      "newName": "New branch name",
+      "createButton": "Create and switch",
+      "switchTitle": "Switch to {{branch}}?",
+      "switchBody": "The working tree has uncommitted changes. Switching branch throws them away, including unfinished translation work. Commits you have not pushed stay on their branch.",
+      "switchConfirm": "Discard and switch"
+    },
+    "project": {
+      "label": "Project",
+      "broken": "folder missing"
+    },
+    "loss": {
+      "commits": "Unpushed commits",
+      "changes": "Uncommitted changes",
+      "kind": {
+        "modified": "modified",
+        "added": "added",
+        "deleted": "deleted",
+        "renamed": "renamed",
+        "untracked": "untracked",
+        "conflicted": "conflicted"
+      },
+      "renamedFrom": "{{path}} (from {{from}})",
+      "more": "and {{count}} more"
+    },
+    "conflict": {
+      "title": "The pull could not be done cleanly",
+      "body": "The new commits on origin conflict with your local commits or changes. Open App Localizer has put the clone back to how it was before the pull. You can throw your local work away and take origin's version, or resolve the conflict yourself.",
+      "details": "What git said",
+      "forcePull": "Force pull",
+      "cancel": "Cancel",
+      "forceTitle": "Force pull?",
+      "forceBody": "This makes the branch exactly what is on origin. The following is lost:",
+      "forceNothing": "Nothing local is lost.",
+      "forceConfirm": "Throw away and pull",
+      "cancelledTitle": "Resolve it in your own git tool",
+      "cancelledBody": "Resolve this in your own git tool; Open App Localizer is not a git client. It checks the clone again on the next fetch."
+    },
+    "unpushed": {
+      "title": "Commits not pushed",
+      "none": "Every commit is pushed.",
+      "by": "{{author}}, {{time}}",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files"
+    },
+    "config": {
+      "unreadableTitle": ".openapplocalizer.json cannot be read",
+      "unreadableBody": "Open App Localizer does not change this file. Fix it in the clone (or on GitHub and pull), then fetch.",
+      "problemsTitle": "The project settings have problems"
+    },
+    "ready": {
+      "title": "{{project}} is set up",
+      "body": "Primary language: {{primary}}. Folder: {{path}} ({{layout}}).",
+      "editorSoon": "The translation editor arrives in the next version of Open App Localizer. Until then you can switch branches, pull, push and manage projects here."
+    },
+    "broken": {
+      "title": "The folder of {{project}} is missing",
+      "body": "{{path}} no longer exists on this branch, or holds no language files. It may have been moved or deleted in a commit.",
+      "relocate": "Relocate…",
+      "remove": "Remove project"
+    },
+    "layout": {
+      "flat": "Flat",
+      "flatHelp": "One file per language: en.json, de.json",
+      "namespaced": "Namespaced",
+      "namespacedHelp": "One folder per language: en/common.json, de/common.json"
+    },
+    "setup": {
+      "title": "Set up translations",
+      "titleAdd": "Add a project",
+      "intro": "Choose the folders that hold your i18next translation files. Each folder becomes a project with its own languages and primary language.",
+      "suggested": "Suggested folders",
+      "noSuggestions": "No folder looks like an i18n folder. Pick one in the tree below.",
+      "allFolders": "All folders",
+      "loadingTree": "Loading folders…",
+      "selected_one": "{{count}} folder selected",
+      "selected_other": "{{count}} folders selected",
+      "languagesFound": "{{languages}}",
+      "next": "Next",
+      "back": "Back",
+      "configure": "Check each project",
+      "detected": "Detected: {{layout}}. Is this right?",
+      "layoutLabel": "Layout",
+      "primary": "Primary language",
+      "primaryHelp": "The language you write first. Every other language is translated from it.",
+      "noLanguages": "No languages found for this layout.",
+      "name": "Name",
+      "keySeparator": "Keys",
+      "nested": "Dots nest keys (keySeparator \".\")",
+      "nestedHelp": "\"home.title\" means the key title inside home. The i18next default.",
+      "literal": "Dots are part of the key (keySeparator: false)",
+      "literalHelp": "\"home.title\" is one key. Choose this only if your i18next setup sets keySeparator to false.",
+      "save": "Save projects",
+      "saving": "Saving…",
+      "savedNote": "The settings are saved to .openapplocalizer.json in the clone and committed with your first Apply.",
+      "cannotUse": "This folder cannot be a project: {{problem}}",
+      "unknownFiles": "Ignored (not language codes): {{files}}"
+    },
+    "settingsScreen": {
+      "projects": "Projects",
+      "noProjects": "No projects yet.",
+      "addProject": "Add project",
+      "edit": "Edit",
+      "remove": "Remove",
+      "relocate": "Relocate…",
+      "editTitle": "Edit {{project}}",
+      "folder": "Folder",
+      "folderHelp": "Snapshots are expected in the new folder. If they are not there, the baseline is built again.",
+      "primaryChangeNote": "Changing the primary language rebuilds the snapshots the next time the project opens.",
+      "save": "Save",
+      "removeTitle": "Remove {{project}}?",
+      "removeBody": "This removes the project from .openapplocalizer.json. Language files are never deleted.",
+      "deleteSnapshots": "Also delete its snapshot folder ({{path}})",
+      "removeConfirm": "Remove project",
+      "relocateTitle": "Relocate {{project}}",
+      "relocateBody": "Choose the folder the language files are in now. The snapshot folder moves along if it is still at the old place.",
+      "relocateConfirm": "Use this folder",
+      "clone": "Clone",
+      "removeRepo": "Remove repository",
+      "removeRepoHelp": "Deletes the local clone and takes the repository off the list."
+    }
   },
   "settings": {
     "title": "Settings",

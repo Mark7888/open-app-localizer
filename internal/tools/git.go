@@ -31,13 +31,21 @@ var ghCredentialArgs = []string{"-c", "credential.helper=", "-c", "credential.he
 // SSH); if git fails for want of authentication, it runs once more with gh as
 // the credential helper (SPEC §3.4).
 func (g *Git) RunNetwork(ctx context.Context, dir string, timeout time.Duration, args ...string) (Result, error) {
-	res, err := g.Run(ctx, dir, timeout, args...)
+	return g.RunNetworkProgress(ctx, dir, timeout, nil, args...)
+}
+
+// RunNetworkProgress is RunNetwork with each line of git's standard error
+// handed to progress as it is printed (see Cmd.Progress); progress may be nil.
+func (g *Git) RunNetworkProgress(ctx context.Context, dir string, timeout time.Duration, progress func(string), args ...string) (Result, error) {
+	cmd := Cmd{Name: "git", Args: args, Dir: dir, Timeout: timeout, Progress: progress}
+	res, err := g.r.Run(ctx, cmd)
 	var exit *ExitError
 	if err == nil || !errors.As(err, &exit) || !IsAuthError(exit.Stderr) {
-		return res, err
+		return res, err //nolint:wrapcheck // The runner's errors already name the command.
 	}
 	slog.InfoContext(ctx, "git authentication failed; retrying with gh as the credential helper", "command", firstArg(args))
-	return g.Run(ctx, dir, timeout, append(append([]string{}, ghCredentialArgs...), args...)...)
+	cmd.Args = append(append([]string{}, ghCredentialArgs...), args...)
+	return g.r.Run(ctx, cmd) //nolint:wrapcheck // As above.
 }
 
 // authFailures are what git prints when it could not authenticate. GitHub

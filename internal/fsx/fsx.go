@@ -45,3 +45,24 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
 	}
 	return nil
 }
+
+// RemoveAll removes path and everything under it, like os.RemoveAll, but
+// first makes read-only entries writable when a plain removal fails: git
+// writes its object files read-only, and Windows refuses to delete those.
+// A missing path is not an error.
+func RemoveAll(path string) error {
+	err := os.RemoveAll(path)
+	if err == nil {
+		return nil
+	}
+	_ = filepath.WalkDir(path, func(p string, _ os.DirEntry, werr error) error {
+		if werr == nil {
+			_ = os.Chmod(p, 0o700)
+		}
+		return nil
+	})
+	if err := os.RemoveAll(path); err != nil {
+		return fmt.Errorf("delete %s: %w", path, err)
+	}
+	return nil
+}

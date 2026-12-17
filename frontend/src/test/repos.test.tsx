@@ -57,8 +57,16 @@ describe("repository list", () => {
     expect(await screen.findByText("repository not found")).toBeInTheDocument();
   });
 
-  it("marks added repositories and asks before removing one", async () => {
+  it("marks added repositories and asks before removing one, listing what would be lost", async () => {
     api.repos.listAdded.mockResolvedValue([{ owner: "me", name: "web" }]);
+    api.repos.removalInfo.mockResolvedValue({
+      clonePath: "/a/repos/me/web",
+      hasClone: true,
+      loss: {
+        commits: [{ hash: "0123456789abcdef", subject: "Translate the footer", author: "me", time: "", files: [] }],
+        changes: [{ path: "locales/de.json", kind: "modified" }],
+      },
+    } as never);
     await renderList();
     const added = await screen.findByTestId("added-repo");
     const row = (await screen.findAllByTestId("available-repo")).find((r) => within(r).queryByText("me/web"));
@@ -67,6 +75,10 @@ describe("repository list", () => {
     await userEvent.click(within(added).getByRole("button", { name: "Remove" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Remove me/web?")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Translate the footer")).toBeInTheDocument();
+    expect(within(dialog).getByText("0123456")).toBeInTheDocument();
+    expect(within(dialog).getByText("locales/de.json")).toBeInTheDocument();
+    expect(within(dialog).getByText(/deletes the local clone at \/a\/repos\/me\/web/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(api.repos.remove).toHaveBeenCalledWith("me", "web"));
   });

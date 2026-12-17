@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -31,6 +32,11 @@ type Cmd struct {
 	Env []string
 	// Timeout bounds the command; zero means DefaultTimeout.
 	Timeout time.Duration
+	// Progress, when set, receives each line of standard error as it is
+	// printed (lines end at '\n' or '\r', which git uses to redraw its
+	// progress meter), already scrubbed. Standard error is still captured
+	// in full as well.
+	Progress func(line string)
 }
 
 // String is the command line, for error messages. Arguments are never
@@ -102,9 +108,17 @@ func (ExecRunner) Run(ctx context.Context, cmd Cmd) (Result, error) {
 	c.Stdin = nil // the null device: nothing can be typed in
 	var stdout, stderr bytes.Buffer
 	c.Stdout, c.Stderr = &stdout, &stderr
+	var lines *lineWriter
+	if cmd.Progress != nil {
+		lines = &lineWriter{fn: cmd.Progress}
+		c.Stderr = io.MultiWriter(&stderr, lines)
+	}
 	hideWindow(c)
 
 	err = c.Run()
+	if lines != nil {
+		lines.flush()
+	}
 	res := Result{Stdout: stdout.Bytes(), Stderr: []byte(Scrub(stderr.String()))}
 	switch {
 	case err == nil:
@@ -119,4 +133,30 @@ func (ExecRunner) Run(ctx context.Context, cmd Cmd) (Result, error) {
 		return res, &ExitError{Cmd: cmd.String(), Code: exitErr.ExitCode(), Stderr: strings.TrimSpace(string(res.Stderr))}
 	}
 	return res, fmt.Errorf("run %s: %w", cmd, err)
+}
+
+// lineWriter splits what is written to it into lines ending at '\n' or '\r'
+// and hands each non-empty one, scrubbed, to fn. os/exec writes to it from a
+// single goroutine.
+type lineWriter struct {
+	fn  func(string)
+	buf []byte
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	for _, b := range p {
+		if b == '\n' || b == '\r' {
+			w.flush()
+			continue
+		}
+		w.buf = append(w.buf, b)
+	}
+	return len(p), nil
+}
+
+func (w *lineWriter) flush() {
+	if line := strings.TrimSpace(string(w.buf)); line != "" {
+		w.fn(Scrub(line))
+	}
+	w.buf = w.buf[:0]
 }

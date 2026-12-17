@@ -234,9 +234,17 @@ When a repo is opened:
 
 1. If the clone folder is missing (first open, or deleted from disk), clone it
    (progress shown; cancellable). Cloning fails → error with the git output and
-   a Retry button.
-2. Fetch (§7.1).
-3. Check out the remembered branch (or the default branch on first open).
+   a Retry button. The clone goes into a hidden sibling folder
+   (`.<repo>.cloning`) and is renamed into place only when complete, so a
+   cancelled or failed clone never leaves a half clone at the clone path; the
+   temporary folder is deleted. If the clone folder exists but is not a git
+   clone, OAL does not touch it: the repo screen shows an error (the user
+   removes the repo, which deletes the folder, or deletes it by hand).
+2. Fetch (§7.1). A failed fetch does not stop the opening.
+3. Check out the remembered branch (or the default branch on first open). If
+   the working tree has uncommitted changes, OAL stays on the current branch
+   (and remembers it) rather than discarding anything; the skipped checkout is
+   logged.
 4. Load `.openapplocalizer.json`; if missing, run project setup (§8.3).
 5. Restore the session for this repo/branch/project (§10.9).
 
@@ -251,7 +259,12 @@ path" actions.
 
 Remove → confirmation ("This deletes the local clone at <path>, including
 unpushed commits and uncommitted changes: <list if any>") → deletes the clone,
-the repo's `state/` folder and its `repos.json` entry.
+the repo's `state/` folder and its `repos.json` entry. The loss list covers
+commits on **any** local branch that no remote-tracking branch contains
+(`git log --branches --not --remotes`), plus modified, deleted and untracked
+files of the checked-out branch. If the repo is open, it is closed first. The
+clone is deleted before the `repos.json` entry, so a failed deletion leaves
+the repo listed and the removal can be retried.
 
 ## 7. Git integration
 
@@ -259,7 +272,8 @@ the repo's `state/` folder and its `repos.json` entry.
 
 - Fetch (`git fetch --prune origin`) runs **when a repo is opened**, **every 5
   minutes** while it is open, and on **Fetch now** (button + shortcut, §16).
-- Only the open repo is fetched; others never are.
+- Only the open repo is fetched; others never are. The 5-minute timer runs
+  only while the repo is open and stops when it is closed.
 - A small status shows the last fetch time and a spinner while fetching. A
   failed fetch (offline, auth) shows a non-blocking warning with the reason.
 
@@ -287,7 +301,8 @@ After every fetch OAL computes ahead/behind against the upstream
   with a **Pull** button.
 - **Ahead:** "N commits not pushed" with a **Push** button and a way to list
   them (§17.5).
-- No upstream yet (new local branch): "Not published" with **Push**.
+- No upstream yet (new local branch): "Not published" with **Push**. The
+  unpushed list then shows the commits no remote-tracking branch contains.
 
 ### 7.4 Pull
 
@@ -378,6 +393,11 @@ Rules:
 
 - Project paths must be unique and must not be nested inside each other
   (validation error in setup and in the problems panel).
+- A project path must stay inside the repo, cannot be the repo root, and
+  cannot be or lie inside `.git` or a `.openapplocalizer` snapshot folder.
+- Project IDs are 16 random hex characters. IDs and names must be unique.
+- OAL writes the file with 2-space indentation and a trailing newline, and
+  keeps an `ai` object it does not understand as it is.
 - Project context and glossary are **not** in this file (they are local, §14.6).
 - An unknown `version`, or a file that is not valid JSON, is an error shown on
   the repo screen with the parse error. OAL does not overwrite it.
@@ -396,8 +416,9 @@ Rules:
 3. **Primary language:** a list of the detected languages. Default suggestion
    `en` if present.
 4. **Name:** pre-filled from the path, editable.
-5. **Key separator:** `.` by default. If a dotted/nested collision is found
-   (§9.4), OAL asks whether the project uses literal dots.
+5. **Key separator:** `.` by default, with a choice of literal dots in the
+   setup step itself. If a dotted/nested collision is found later (§9.4),
+   OAL asks whether the project uses literal dots.
 6. Save: writes `.openapplocalizer.json` to the working tree. It is committed by
    the first Apply (§17).
 7. **Baseline:** snapshots are created as described in §10.5.
@@ -422,7 +443,9 @@ project per repo is remembered.
 ### 8.6 A project folder that no longer exists
 
 For example, the folder was moved or deleted in a commit. The project is shown
-as **broken**, with:
+as **broken** when its folder does not exist, or holds no language files for
+its layout (a commit moved the language files away but left the snapshot
+folder behind). It offers:
 
 - **Relocate…**: pick the new folder. Its snapshot folder moves with it if it
   exists at the old location; otherwise the baseline runs.
@@ -447,10 +470,13 @@ The target is **i18next JSON v4**.
   `pt-BR`), script (`zh-Hant`, `sr-Latn`), and so on. Validated with
   `golang.org/x/text/language`. The file name must be the code exactly (case as
   written, e.g. `pt-BR.json`).
+- The primary language subtag must be two letters, or three letters that have
+  an English display name. This keeps names like `app.json` or `res/` from
+  passing as obscure ISO 639-3 codes. Deprecated codes are not replaced.
 - **Underscores are not allowed** (`pt_BR.json` → unknown file).
 - A file or folder whose name is not a valid code → **warning** in the file list
   ("unknown language file, ignored") and in the problems panel. It is not parsed.
-- Display name: the **English** name ("German (de.json)", "Portuguese (Brazil)
+- Display name: the **English** name (from `golang.org/x/text/language/display`) ("German (de.json)", "Portuguese (Brazil)
   (pt-BR.json)"; for namespaced projects "German (de)").
 
 ### 9.3 Values
@@ -1221,8 +1247,14 @@ every build and shown in Settings → About.
   alignment and placeholders, sync scroll model, stepper state, filters,
   previous-value display, dialogs.
 
-**Later (TODO):** integration tests against real temporary git repos (clone,
-fetch, rebase pull, conflict abort, `commit --only`), and E2E tests with
+- **Repo session tests** (`internal/app`) run the system `git` against
+  temporary local bare repos (clone, fetch, remembered branch, rebase pull,
+  conflict abort and force pull, branch switch and create, push and rejected
+  push, project setup and removal). They are skipped when `git` is not on the
+  `PATH`, need no network and no `gh`.
+
+**Later (TODO):** fuller integration tests against real temporary git repos
+(including `commit --only` with the user's staged changes), and E2E tests with
 Playwright through Wails (§24).
 
 ## 23. Documentation site

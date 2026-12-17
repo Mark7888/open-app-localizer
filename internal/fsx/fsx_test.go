@@ -32,3 +32,25 @@ func TestWriteFileAtomic(t *testing.T) {
 		t.Errorf("directory holds %d entries, want 1 (no temporary files left behind)", len(entries))
 	}
 }
+
+func TestRemoveAllReadOnly(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "clone")
+	sub := filepath.Join(dir, ".git", "objects", "ab")
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(sub, "cdef")
+	if err := os.WriteFile(f, []byte("x"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveAll(dir); err != nil {
+		t.Fatalf("RemoveAll: %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("stat after RemoveAll: err = %v, want not exist", err)
+	}
+	if err := RemoveAll(dir); err != nil {
+		t.Errorf("RemoveAll of a missing path: %v", err)
+	}
+}

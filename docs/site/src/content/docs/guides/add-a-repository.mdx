@@ -41,14 +41,20 @@ to a repository to add it. Repositories you have already added say **Added**.
 
 ## Open a repository
 
-<Aside type="caution">
-  This version can add repositories but not open them yet. Cloning, branches
-  and the translation editor arrive in the next versions; **Open** shows a
-  note until then.
-</Aside>
+Press **Open** to work on a repository. The first time, the app clones it
+into its own folder, `repos/<owner>/<repo>` inside the
+[app folder](/open-app-localizer/install/uninstall/#remove-its-data); after that it fetches
+and opens the branch you used last. See
+[Branches and pulling](/open-app-localizer/guides/branches-and-pulling/).
+
+If the repository has no translation projects set up yet, the app walks you
+through [setting one up](/open-app-localizer/guides/set-up-a-project/).
 
 ## Remove a repository
 
-Press **Remove** next to an added repository and confirm. It is taken off the
-list and its local state is deleted. Nothing on GitHub changes, and you can
-add it again at any time.
+Press **Remove** next to an added repository, or **Remove repository** in the
+repository's settings. Before anything is deleted, the app lists what would
+be lost: commits that are not on GitHub (on any branch) and changed or new
+files in the clone. When you confirm, the clone and its local state are
+deleted and the repository is taken off the list. Nothing on GitHub changes,
+and you can add it again at any time.
