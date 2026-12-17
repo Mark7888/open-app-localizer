@@ -184,3 +184,35 @@ func TestDebounceWaitsForQuiet(t *testing.T) {
 		}
 	}
 }
+
+func TestUnwatchReleasesTheTree(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := filepath.Join(root, "locales")
+	snaps := filepath.Join(dir, ".openapplocalizer", "en")
+	if err := os.MkdirAll(snaps, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w, err := New(Options{After: immediate, OnChange: func([]string) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(w.Close)
+	if err := w.Watch(root, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Watch(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	w.Unwatch(dir)
+	if got := w.fs.WatchList(); !slices.Equal(got, []string{root}) {
+		t.Errorf("watched after Unwatch = %v, want only %v", got, []string{root})
+	}
+	if w.underRecursive(dir) {
+		t.Error("the released tree is still recursive")
+	}
+	// On Windows a watched folder cannot be renamed; released, it can.
+	if err := os.Rename(filepath.Join(dir, ".openapplocalizer"), filepath.Join(root, "moved")); err != nil {
+		t.Errorf("rename after Unwatch: %v", err)
+	}
+}

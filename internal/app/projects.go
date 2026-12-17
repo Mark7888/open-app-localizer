@@ -72,7 +72,7 @@ func (s *Session) InspectFolder(rel string) (project.Folder, error) {
 // lock still held.
 func (s *Session) editConfig(prefer func() string, fn func(rs *repoSession, c project.Config) (project.Config, error), after func(rs *repoSession) error) (RepoState, error) {
 	var st RepoState
-	err := s.withRepo(func(rs *repoSession) error {
+	err := s.withTree(func(rs *repoSession) error {
 		c, err := project.Load(rs.dir)
 		if errors.Is(err, project.ErrNoConfig) {
 			c, err = project.Config{Version: project.Version, Projects: []project.Project{}}, nil

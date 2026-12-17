@@ -657,6 +657,10 @@ Unfinished work blocks Apply for that project and triggers the pull warning
   outside OAL).
 - OAL's own writes are recognised and ignored (path + content hash of the last
   write).
+- While OAL runs an operation that can move or delete folders (branch switch,
+  pull, force pull, project changes, removing a language), the project folders
+  are not watched: on Windows a watched folder cannot be renamed or removed.
+  Each of these operations re-reads the project afterwards.
 - An outside edit **clears that file's undo history** (§15.4).
 - **Concurrent edit conflict:** if a file changes on disk while the user has an
   **unsaved edit** in a cell of that file, OAL shows **both versions** (the

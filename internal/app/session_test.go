@@ -167,7 +167,7 @@ func TestOpenClonesFetchesAndFindsNoConfig(t *testing.T) {
 	if st.Config.Status != ConfigMissing || st.ProjectID != "" {
 		t.Errorf("config = %+v, want missing", st.Config)
 	}
-	if !slices.Contains(rt.events, EventRepoChanged) {
+	if !slices.Contains(rt.Events(), EventRepoChanged) {
 		t.Errorf("no %s event", EventRepoChanged)
 	}
 	l, _ := config.LoadRepos(paths.Repos())

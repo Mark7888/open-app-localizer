@@ -188,6 +188,32 @@ func (s *Session) watchProjects(rs *repoSession) {
 	}
 }
 
+// unwatchProjects stops watching the project folders, so that folders in
+// them can be renamed and deleted on Windows (see watch.Watcher.Unwatch).
+// Called with rs.op held.
+func (s *Session) unwatchProjects(rs *repoSession) {
+	w := rs.ed.watcher
+	if w == nil {
+		return
+	}
+	for _, p := range rs.snapshot().Config.Projects {
+		w.Unwatch(filepath.Join(rs.dir, filepath.FromSlash(p.Path)))
+	}
+}
+
+// withTree is withRepo for operations that may move or delete folders in
+// the working tree (git checkout and pull, relocating a project, removing
+// a language). The project folders are not watched while fn runs; outside
+// edits in that time are picked up because these operations re-read the
+// project afterwards.
+func (s *Session) withTree(fn func(rs *repoSession) error) error {
+	return s.withRepo(func(rs *repoSession) error {
+		s.unwatchProjects(rs)
+		defer s.watchProjects(rs)
+		return fn(rs)
+	})
+}
+
 // invalidateEditor drops the cached model after the config, the branch or
 // the working tree changed, and tells the frontend. Called with rs.op
 // held.
@@ -264,7 +290,13 @@ type Editor struct {
 // withProject runs fn with the selected project's model loaded and the
 // repository's lock held.
 func (e *Editor) withProject(fn func(rs *repoSession, m *snapshot.Model) error) error {
-	return e.s.withRepo(func(rs *repoSession) error {
+	return e.withProjectIn(e.s.withRepo, fn)
+}
+
+// withProjectIn is withProject under the given lock helper: withRepo, or
+// withTree for an operation that deletes folders.
+func (e *Editor) withProjectIn(with func(func(rs *repoSession) error) error, fn func(rs *repoSession, m *snapshot.Model) error) error {
+	return with(func(rs *repoSession) error {
 		m, err := e.s.loadedProject(rs, true)
 		if err != nil {
 			return err
@@ -277,8 +309,13 @@ func (e *Editor) withProject(fn func(rs *repoSession, m *snapshot.Model) error) 
 // and returns the new overview. A failed operation drops the cached model,
 // so the next call reads what actually reached the disk.
 func (e *Editor) change(what string, fn func(m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
+	return e.changeIn(e.s.withRepo, what, fn)
+}
+
+// changeIn is change under the given lock helper (see withProjectIn).
+func (e *Editor) changeIn(with func(func(rs *repoSession) error) error, what string, fn func(m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
 	var o EditorOverview
-	err := e.withProject(func(rs *repoSession, m *snapshot.Model) error {
+	err := e.withProjectIn(with, func(rs *repoSession, m *snapshot.Model) error {
 		if err := fn(m, ownWriter{rs.ed.own}); err != nil {
 			rs.ed.model = nil
 			return fmt.Errorf("%s: %w", what, err)
@@ -403,7 +440,8 @@ func (e *Editor) AddLanguage(code string) (EditorOverview, error) {
 
 // RemoveLanguage deletes a language's files and snapshots (SPEC §10.8).
 func (e *Editor) RemoveLanguage(code string) (EditorOverview, error) {
-	o, err := e.change("remove "+code, func(m *snapshot.Model, w snapshot.Writer) error {
+	// Removing a namespaced language deletes its folders.
+	o, err := e.changeIn(e.s.withTree, "remove "+code, func(m *snapshot.Model, w snapshot.Writer) error {
 		return m.RemoveLanguage(w, code)
 	})
 	if err == nil {

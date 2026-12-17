@@ -159,6 +159,23 @@ func (w *Watcher) addTree(dir string) error {
 	})
 }
 
+// Unwatch stops watching dir and every folder watched below it. On
+// Windows a watched folder is held open and cannot be renamed or removed,
+// nor can the folders above it, so callers release a tree before moving
+// or deleting folders in it and watch it again afterwards.
+func (w *Watcher) Unwatch(dir string) {
+	dir = filepath.Clean(dir)
+	w.mu.Lock()
+	w.recursive = slices.DeleteFunc(w.recursive, func(r string) bool { return r == dir })
+	w.mu.Unlock()
+	for _, p := range w.fs.WatchList() {
+		if p == dir || strings.HasPrefix(p, dir+string(filepath.Separator)) {
+			// A folder that is already gone is no longer watched anyway.
+			_ = w.fs.Remove(p)
+		}
+	}
+}
+
 // underRecursive reports whether p lies in a folder watched recursively.
 func (w *Watcher) underRecursive(p string) bool {
 	w.mu.Lock()

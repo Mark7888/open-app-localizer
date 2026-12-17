@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,14 @@ func (f *fakeRuntime) Emit(name string, data ...any) {
 		default: // A test that stopped listening must not block the app.
 		}
 	}
+}
+
+// Events returns the names of the events sent so far. Events also come
+// from the watcher's goroutine, so tests read them through the lock.
+func (f *fakeRuntime) Events() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.events)
 }
 
 func firstArg(data []any) any {
@@ -168,8 +177,8 @@ func TestSettingsSave(t *testing.T) {
 	if v := a.Updates.Status(); v.Channel != config.ChannelBeta {
 		t.Errorf("the updater's channel is %q, want beta", v.Channel)
 	}
-	if len(rt.events) == 0 || rt.events[len(rt.events)-1] != EventUpdateChanged {
-		t.Errorf("events = %v, want an %s after the channel changed", rt.events, EventUpdateChanged)
+	if ev := rt.Events(); len(ev) == 0 || ev[len(ev)-1] != EventUpdateChanged {
+		t.Errorf("events = %v, want an %s after the channel changed", ev, EventUpdateChanged)
 	}
 }
 
