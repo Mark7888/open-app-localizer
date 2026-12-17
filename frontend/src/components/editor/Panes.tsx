@@ -1,12 +1,14 @@
 import { Alert, Box, Grid, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { observeElementRect, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { Check, ChevronDown, ChevronRight, CircleAlert, FolderOpen, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, FolderOpen, ShieldCheck, Sparkles, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { Cell, EditorView, Row, RowProblem } from "../../api";
+import type { AIBadge as Badge, Cell, EditorView, Row, RowProblem } from "../../api";
 import { cellOf, isChange, isUnknownKey, visibleRows, type Side } from "../../editor/rows";
 import { hasMod, shortcut, useIsMac } from "../../platform";
+import { useAIEnabled, useAIRunning, useAIStore } from "../../stores/aiStore";
 import { useAppStore } from "../../stores/appStore";
+import { AIBadge } from "../ai/AIBadge";
 import { useEditorStore } from "../../stores/editorStore";
 import { CharDiff } from "./CharDiff";
 import { ValueCell } from "./ValueCell";
@@ -43,10 +45,51 @@ interface SideProps {
   collapsed: boolean;
   selected: boolean;
   multiline: boolean;
+  /** The token's AI status on this side, if an AI run touched it (SPEC §14.4). */
+  badge?: Badge;
+}
+
+/** Translate with AI and Review with AI for one cell (SPEC §14.11). */
+function AIActions({ lang, row, reviewable, visible }: { lang: string; row: Row; reviewable: boolean; visible: boolean }) {
+  const { t } = useTranslation();
+  const enabled = useAIEnabled();
+  const running = useAIRunning();
+  const request = useAIStore((s) => s.request);
+  const targets = [{ lang, ns: row.ns, path: row.path }];
+  const disabled = !enabled || running;
+  const title = (label: string) => (enabled ? label : `${label}: ${t("ai.noKey")}`);
+  return (
+    <HStack gap="0.5" opacity={visible ? 1 : 0} _groupHover={{ opacity: 1 }} _focusWithin={{ opacity: 1 }}>
+      <IconButton
+        size="2xs"
+        variant="ghost"
+        colorPalette="purple"
+        aria-label={t("ai.actions.translate")}
+        title={title(t("ai.actions.translate"))}
+        disabled={disabled}
+        onClick={() => void request({ kind: "translate", targets })}
+      >
+        <Sparkles size={14} />
+      </IconButton>
+      {reviewable && (
+        <IconButton
+          size="2xs"
+          variant="ghost"
+          colorPalette="purple"
+          aria-label={t("ai.actions.review")}
+          title={title(t("ai.actions.review"))}
+          disabled={disabled}
+          onClick={() => void request({ kind: "review", targets })}
+        >
+          <ShieldCheck size={14} />
+        </IconButton>
+      )}
+    </HStack>
+  );
 }
 
 /** One half of a row: indentation, toggle, key, value and the token's actions. */
-function RowSide({ row, side, lang, editable, disabled, collapsed, selected, multiline }: SideProps) {
+function RowSide({ row, side, lang, editable, disabled, collapsed, selected, multiline, badge }: SideProps) {
   const { t } = useTranslation();
   const mac = useIsMac();
   const toggle = useEditorStore((s) => s.toggleCollapsed);
@@ -75,6 +118,8 @@ function RowSide({ row, side, lang, editable, disabled, collapsed, selected, mul
   // A key the primary does not have can only be deleted (SPEC §12.2).
   const unknown = editable && side === "right" && isUnknownKey(row);
   const showActions = editable && token && canRevert(cell) && !unknown;
+  // AI works on translations of keys the primary has (SPEC §14.11).
+  const showAI = editable && token && side === "right" && !unknown;
   return (
     <HStack
       align="flex-start"
@@ -119,6 +164,8 @@ function RowSide({ row, side, lang, editable, disabled, collapsed, selected, mul
       )}
       <HStack gap="0.5" pt="1" flexShrink={0}>
         <ProblemIcons problems={problems} />
+        {badge && <AIBadge badge={badge} />}
+        {showAI && <AIActions lang={lang} row={row} reviewable={cell.kind === "string"} visible={selected} />}
         {unknown && (
           <IconButton
             size="2xs"
@@ -273,6 +320,11 @@ export function Panes({ view }: { view: EditorView }) {
   useTokenShortcuts(view, side);
 
   const nameOf = (code: string) => overview?.languages.find((l) => l.code === code)?.name ?? code;
+  const badges = useMemo(() => {
+    const m = new Map<string, Badge>();
+    for (const b of overview?.ai ?? []) m.set(`${b.lang}\u0000${b.ns}\u0000${b.path}`, b);
+    return m;
+  }, [overview?.ai]);
   const readOnly = [...view.leftFiles, ...view.rightFiles].filter((f) => f.readOnly);
 
   return (
@@ -326,7 +378,14 @@ export function Panes({ view }: { view: EditorView }) {
                   <Grid templateColumns="1fr 1fr">
                     <RowSide {...common} side="left" lang={view.primary} editable={primarySelected} disabled={false} />
                     <Box borderLeftWidth="1px">
-                      <RowSide {...common} side="right" lang={view.lang} editable={!primarySelected} disabled={primarySelected} />
+                      <RowSide
+                        {...common}
+                        side="right"
+                        lang={view.lang}
+                        editable={!primarySelected}
+                        disabled={primarySelected}
+                        badge={badges.get(`${view.lang}\u0000${row.ns}\u0000${row.path}`)}
+                      />
                     </Box>
                   </Grid>
                   {isSelected && (

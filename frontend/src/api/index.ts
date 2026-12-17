@@ -1,19 +1,21 @@
 // The one place the frontend calls Go (CLAUDE.md): every call goes through
 // the generated Wails bindings in wailsjs/, wrapped so that a failure is
 // always an ApiError carrying Go's message.
+import * as AIBinding from "../../wailsjs/go/app/AI";
 import * as EditorBinding from "../../wailsjs/go/app/Editor";
 import * as ReposBinding from "../../wailsjs/go/app/Repos";
 import * as SessionBinding from "../../wailsjs/go/app/Session";
 import * as SettingsBinding from "../../wailsjs/go/app/Settings";
 import * as SystemBinding from "../../wailsjs/go/app/System";
 import * as UpdatesBinding from "../../wailsjs/go/app/Updates";
-import { config } from "../../wailsjs/go/models";
-import type { app, editor, github, gitx, i18n, project, resolve, tools, update, validate } from "../../wailsjs/go/models";
+import { ai as aiModels, app as appModels, config } from "../../wailsjs/go/models";
+import type { ai, app, editor, github, gitx, i18n, project, resolve, tools, update, validate } from "../../wailsjs/go/models";
 import { ClipboardSetText, EventsOn } from "../../wailsjs/runtime/runtime";
 
 export type BuildInfo = app.BuildInfo;
 export type SettingsState = app.SettingsState;
-export type Settings = config.Settings;
+/** settings.json; plain objects of this shape are fine (the Wails class only adds a converter). */
+export type Settings = Omit<config.Settings, "convertValues">;
 export type Repo = config.Repo;
 export type AvailableRepo = github.Repo;
 export type RepoList = github.RepoList;
@@ -88,6 +90,38 @@ export interface ModeChoice {
 /** A token's state against its snapshot (SPEC §10.2). */
 export type TokenState = "unchanged" | "added" | "changed" | "deleted" | "missing";
 
+/** What an AI run does (SPEC §14.11). */
+export type AIKind = "translate" | "review" | "fix";
+/** How an AI-touched token stands (SPEC §14.4). */
+export type AIStatus = "passed" | "minor" | "rejected" | "failed";
+export type AIConfig = ai.Config;
+export type AIRole = ai.Role;
+export type AIAdvanced = ai.Advanced;
+export type AIOverride = ai.Override;
+export type AIModel = ai.Model;
+export type AIProgress = ai.Progress;
+export type AICapInfo = ai.CapInfo;
+export type AIEstimate = app.AIEstimate;
+export type AIRunState = app.AIRunState;
+export type AIHistory = ai.TokenHistory;
+export type AICall = ai.Call;
+export type AIVerdict = ai.Verdict;
+export type AIBadge = app.Badge;
+export type KeyStatus = app.KeyStatus;
+export type RepoAIConfig = app.RepoAIConfig;
+export type LocalSettings = config.Local;
+export type GlossaryEntry = ai.GlossaryEntry;
+/** Which tokens an AI run works on (app.AIRequest); the fields add up. */
+export interface AIRequest {
+  kind: AIKind;
+  targets?: TokenRef[];
+  choices?: ModeChoice[];
+  missing?: string[];
+  changes?: string[];
+  rejected?: string[];
+  failed?: boolean;
+}
+
 export type Theme = "system" | "light" | "dark";
 export type Channel = "stable" | "beta" | "nightly";
 
@@ -97,6 +131,20 @@ export const EVENT_UPDATE_CHANGED = "update:changed";
 export const EVENT_REPO_CHANGED = "repo:changed";
 /** EventEditorChanged in internal/app/events.go. */
 export const EVENT_EDITOR_CHANGED = "editor:changed";
+/** EventAIChanged in internal/app/events.go. */
+export const EVENT_AI_CHANGED = "ai:changed";
+
+function aiRequest(r: AIRequest): app.AIRequest {
+  return appModels.AIRequest.createFrom({
+    kind: r.kind,
+    targets: r.targets ?? [],
+    choices: r.choices ?? [],
+    missing: r.missing ?? [],
+    changes: r.changes ?? [],
+    rejected: r.rejected ?? [],
+    failed: r.failed ?? false,
+  });
+}
 
 /** An error from a Go call, with Go's message. */
 export class ApiError extends Error {
@@ -131,7 +179,7 @@ export const api = {
   },
   settings: {
     get: () => call(() => SettingsBinding.Get()),
-    save: (s: Settings) => call(() => SettingsBinding.Save(s)),
+    save: (s: Settings) => call(() => SettingsBinding.Save(config.Settings.createFrom(s))),
   },
   repos: {
     listAdded: () => call(() => ReposBinding.ListAdded()),
@@ -198,6 +246,25 @@ export const api = {
     apply: (message: string) => call(() => EditorBinding.Apply(message)),
     /** Calls fn when the selected project's files change; returns an unsubscribe function. */
     onChange: (fn: (c: EditorChange) => void) => EventsOn(EVENT_EDITOR_CHANGED, (c: EditorChange) => fn(c)),
+  },
+  ai: {
+    keyStatus: () => call(() => AIBinding.KeyStatus()),
+    saveKey: (key: string) => call(() => AIBinding.SaveKey(key)),
+    removeKey: () => call(() => AIBinding.RemoveKey()),
+    models: (refresh: boolean) => call(() => AIBinding.Models(refresh)),
+    repoConfig: () => call(() => AIBinding.RepoConfig()),
+    saveRepoOverride: (o: AIOverride) => call(() => AIBinding.SaveRepoOverride(aiModels.Override.createFrom(o))),
+    resetRepoOverride: () => call(() => AIBinding.ResetRepoOverride()),
+    local: () => call(() => AIBinding.Local()),
+    saveLocal: (l: LocalSettings) => call(() => AIBinding.SaveLocal(config.Local.createFrom(l))),
+    estimate: (r: AIRequest) => call(() => AIBinding.Estimate(aiRequest(r))),
+    start: (r: AIRequest) => call(() => AIBinding.Start(aiRequest(r))),
+    state: () => call(() => AIBinding.State()),
+    cancel: () => call(() => AIBinding.Cancel()),
+    answerCap: (goOn: boolean) => call(() => AIBinding.AnswerCap(goOn)),
+    history: (lang: string, ns: string, path: string) => call(() => AIBinding.History(lang, ns, path)),
+    /** Calls fn with the AI run's state whenever it changes; returns an unsubscribe function. */
+    onChange: (fn: (s: AIRunState) => void) => EventsOn(EVENT_AI_CHANGED, (s: AIRunState) => fn(s)),
   },
   clipboard: {
     /** Puts text on the system clipboard. */

@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api";
 import { hasMod, useIsMac } from "../../platform";
+import { useAIStore } from "../../stores/aiStore";
 import { useEditorStore } from "../../stores/editorStore";
+import { AIErrorAlert, CapDialog, EstimateDialog, HistoryModal, ProgressPanel } from "../ai/AIRun";
 import { CommitDialog } from "../resolve/CommitDialog";
 import { StepBar } from "../resolve/StepBar";
 import { Stepper } from "../resolve/Stepper";
@@ -29,8 +31,14 @@ export function Editor({ projectId }: { projectId: string }) {
     void store.load(projectId);
     // Changes on disk (another editor, git) and OAL's own background work re-read the model.
     const off = api.editor.onChange(() => void useEditorStore.getState().refresh());
+    // AI runs report their progress as events (SPEC §14.8).
+    const ai = useAIStore.getState();
+    const offAI = api.ai.onChange(ai.receive);
+    void ai.loadKey();
+    void ai.loadState();
     return () => {
       off();
+      offAI();
       useEditorStore.getState().reset();
     };
   }, [projectId]);
@@ -83,6 +91,8 @@ export function Editor({ projectId }: { projectId: string }) {
         <>
           <Stepper onApply={() => setCommitting(true)} />
           <StepBar onApply={() => setCommitting(true)} />
+          <AIErrorAlert />
+          <ProgressPanel />
         </>
       )}
       {loading || !overview ? (
@@ -108,6 +118,9 @@ export function Editor({ projectId }: { projectId: string }) {
       {overview && <ProblemsPanel />}
       <CollisionPrompt />
       {committing && <CommitDialog onClose={() => setCommitting(false)} />}
+      <EstimateDialog />
+      <CapDialog />
+      <HistoryModal />
     </Box>
   );
 }

@@ -22,6 +22,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api, type Candidate, type Channel, type Theme, type UpdateView } from "../api";
+import { AISettings } from "../components/ai/AISettings";
 import { TopBar } from "../components/TopBar";
 import { useAppStore } from "../stores/appStore";
 import { useUpdateStore } from "../stores/updateStore";
@@ -367,7 +368,7 @@ function About() {
   );
 }
 
-/** Settings: appearance, updates and about (SPEC §5, §20). */
+/** Settings: appearance, AI, updates and about (SPEC §18.1, §20). */
 export function SettingsScreen() {
   const { t } = useTranslation();
   const problem = useAppStore((s) => s.settingsProblem);
@@ -394,6 +395,8 @@ export function SettingsScreen() {
             </Alert.Root>
           )}
           <Appearance />
+          <Separator />
+          <AISettings />
           <Separator />
           <Updates />
           <Separator />

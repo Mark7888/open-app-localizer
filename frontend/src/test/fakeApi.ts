@@ -1,5 +1,13 @@
 import { vi } from "vitest";
 import type {
+  AIEstimate,
+  AIHistory,
+  AIModel,
+  AIRequest,
+  AIRunState,
+  KeyStatus,
+  LocalSettings,
+  RepoAIConfig,
   ApplyInfo,
   ApplyResult,
   DepReport,
@@ -44,8 +52,64 @@ export const ghMissing: DepReport = {
   ],
 } as DepReport;
 
+/** The default AI settings (ai.Config.Normalize of nothing). */
+export function aiConfig(over: Partial<Settings["ai"]> = {}): Settings["ai"] {
+  return {
+    translator: { model: "", advanced: { provider: {} } },
+    reviewer: { model: "", advanced: { provider: {} } },
+    maxRounds: 3,
+    ...over,
+  } as Settings["ai"];
+}
+
 export function settings(over: Partial<Settings> = {}): Settings {
-  return { version: 1, theme: "system", updateChannel: "stable", firstRunDone: true, ...over } as Settings;
+  return { version: 1, theme: "system", updateChannel: "stable", firstRunDone: true, singleLineCells: false, ai: aiConfig(), ...over } as Settings;
+}
+
+export const models: AIModel[] = [
+  { id: "openai/gpt-x", name: "GPT X", promptPrice: 2, completionPrice: 8, contextLength: 128000, reasoning: true },
+  { id: "anthropic/claude-y", name: "Claude Y", promptPrice: 3, completionPrice: 15, contextLength: 200000, reasoning: true },
+] as AIModel[];
+
+/** An AI run's state. */
+export function aiRun(over: Partial<AIRunState> = {}, progress: Partial<AIRunState["progress"]> = {}): AIRunState {
+  return {
+    running: true,
+    cancelled: false,
+    finished: false,
+    ...over,
+    progress: {
+      kind: "translate",
+      languages: [{ lang: "de", name: "German", tokens: 2, done: 0, chunks: 1, chunksDone: 0 }],
+      lang: "de",
+      phase: "translating",
+      model: "openai/gpt-x",
+      round: 1,
+      maxRounds: 3,
+      tokens: 2,
+      done: 0,
+      cost: 0.01,
+      costKnown: true,
+      passed: 0,
+      minor: 0,
+      rejected: 0,
+      failed: 0,
+      ...progress,
+    },
+  } as AIRunState;
+}
+
+export function aiEstimate(over: Partial<AIEstimate> = {}): AIEstimate {
+  return {
+    kind: "translate",
+    estimate: { min: 0.03, max: 0.15, known: true, tokens: 2, requests: 2 },
+    cap: 0.45,
+    languages: ["de"],
+    translator: "openai/gpt-x",
+    reviewer: "anthropic/claude-y",
+    maxRounds: 3,
+    ...over,
+  } as AIEstimate;
 }
 
 export const repoList: RepoList = {
@@ -227,7 +291,10 @@ export function editorView(over: Partial<EditorView> = {}): EditorView {
 export function makeApi() {
   const listeners: ((s: RepoState) => void)[] = [];
   const editorListeners: ((c: EditorChange) => void)[] = [];
+  const aiListeners: ((s: AIRunState) => void)[] = [];
   return {
+    /** Sends a run state as Go's ai:changed event would. */
+    emitAI: (s: AIRunState) => aiListeners.forEach((fn) => fn(s)),
     /** Sends a change as Go's editor:changed event would. */
     emitEditor: (c: EditorChange) => editorListeners.forEach((fn) => fn(c)),
     /** Sends a state as Go's repo:changed event would. */
@@ -347,6 +414,49 @@ export function makeApi() {
         editorListeners.push(fn);
         return () => {
           editorListeners.splice(editorListeners.indexOf(fn), 1);
+        };
+      }),
+    },
+    ai: {
+      keyStatus: vi.fn(async () => ({ set: true }) as KeyStatus),
+      saveKey: vi.fn<(key: string) => Promise<KeyStatus>>(async () => ({ set: true }) as KeyStatus),
+      removeKey: vi.fn(async () => ({ set: false }) as KeyStatus),
+      models: vi.fn<(refresh: boolean) => Promise<AIModel[]>>(async () => models),
+      repoConfig: vi.fn(async () => ({ global: aiConfig({ translator: { model: "openai/gpt-x", advanced: { provider: {} } } as never }), override: {}, effective: aiConfig() }) as unknown as RepoAIConfig),
+      saveRepoOverride: vi.fn(async () => ({ global: aiConfig(), override: {}, effective: aiConfig() }) as unknown as RepoAIConfig),
+      resetRepoOverride: vi.fn(async () => ({ global: aiConfig(), override: {}, effective: aiConfig() }) as unknown as RepoAIConfig),
+      local: vi.fn(async () => ({ version: 1, context: "", glossary: [] }) as unknown as LocalSettings),
+      saveLocal: vi.fn(async (l: LocalSettings) => l),
+      estimate: vi.fn<(r: AIRequest) => Promise<AIEstimate>>(async () => aiEstimate()),
+      start: vi.fn<(r: AIRequest) => Promise<AIRunState>>(async () => aiRun()),
+      state: vi.fn(async () => aiRun({ running: false })),
+      cancel: vi.fn(async () => {}),
+      answerCap: vi.fn<(goOn: boolean) => Promise<void>>(async () => {}),
+      history: vi.fn<(lang: string, ns: string, path: string) => Promise<AIHistory>>(
+        async () =>
+          ({
+            ref: { lang: "de", ns: "", path: "title" },
+            kind: "translate",
+            status: "rejected",
+            value: "Hallo",
+            calls: [
+              { role: "translator", model: "openai/gpt-x", round: 1, output: "Hallo", usage: { promptTokens: 100, completionTokens: 10, cost: 0.002, costKnown: true }, keys: 1 },
+              {
+                role: "reviewer",
+                model: "anthropic/claude-y",
+                round: 1,
+                verdict: { pass: false, severity: "major", reason: "Too informal.", suggestedFix: "Guten Tag" },
+                usage: { promptTokens: 120, completionTokens: 30, cost: 0.003, costKnown: true },
+                keys: 1,
+              },
+            ],
+            at: 0,
+          }) as unknown as AIHistory,
+      ),
+      onChange: vi.fn((fn: (s: AIRunState) => void) => {
+        aiListeners.push(fn);
+        return () => {
+          aiListeners.splice(aiListeners.indexOf(fn), 1);
         };
       }),
     },
