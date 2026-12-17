@@ -1,9 +1,12 @@
 import { Alert, Box, Center, CloseButton, HStack, Spinner, Text } from "@chakra-ui/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api";
 import { hasMod, useIsMac } from "../../platform";
 import { useEditorStore } from "../../stores/editorStore";
+import { CommitDialog } from "../resolve/CommitDialog";
+import { StepBar } from "../resolve/StepBar";
+import { Stepper } from "../resolve/Stepper";
 import { CollisionPrompt } from "./CollisionPrompt";
 import { EditorToolbar } from "./EditorToolbar";
 import { FileList } from "./FileList";
@@ -19,6 +22,7 @@ export function Editor({ projectId }: { projectId: string }) {
   const loading = useEditorStore((s) => s.loading);
   const error = useEditorStore((s) => s.error);
   const clearError = useEditorStore((s) => s.clearError);
+  const [committing, setCommitting] = useState(false);
 
   useEffect(() => {
     const store = useEditorStore.getState();
@@ -31,13 +35,33 @@ export function Editor({ projectId }: { projectId: string }) {
     };
   }, [projectId]);
 
-  // Ctrl+Shift+M (⇧⌘M) shows or hides the problems panel, as in VS Code (SPEC §16).
+  // The editor's shortcuts (SPEC §16). Inside a text field, undo and the
+  // arrow keys keep their usual meaning there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (hasMod(e, mac) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "m") {
+      const s = useEditorStore.getState();
+      const key = e.key.toLowerCase();
+      const inField = e.target instanceof HTMLElement && !!e.target.closest("input, textarea, select");
+      const mod = hasMod(e, mac);
+      if (mod && e.shiftKey && !e.altKey && key === "m") {
+        // Ctrl+Shift+M (⇧⌘M) shows or hides the problems panel, as in VS Code.
         e.preventDefault();
-        const s = useEditorStore.getState();
         s.setProblemsOpen(!s.problemsOpen);
+      } else if (!inField && mod && !e.altKey && (key === "z" || (!mac && !e.shiftKey && key === "y"))) {
+        e.preventDefault();
+        void (e.shiftKey || key === "y" ? s.redo() : s.undo());
+      } else if (!inField && e.key === "F8" && !mod && !e.altKey) {
+        e.preventDefault();
+        s.step(e.shiftKey ? -1 : 1);
+      } else if (!inField && e.altKey && !mod && !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        s.step(e.key === "ArrowDown" ? 1 : -1);
+      } else if (
+        (!mac && e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === "PageDown" || e.key === "PageUp")) ||
+        (mac && e.metaKey && e.altKey && !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp"))
+      ) {
+        e.preventDefault();
+        void s.stepLanguage(e.key === "PageDown" || e.key === "ArrowDown" ? 1 : -1);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -54,6 +78,12 @@ export function Editor({ projectId }: { projectId: string }) {
           </Alert.Description>
           <CloseButton size="sm" aria-label={t("app.close")} onClick={clearError} />
         </Alert.Root>
+      )}
+      {overview && !loading && (
+        <>
+          <Stepper onApply={() => setCommitting(true)} />
+          <StepBar onApply={() => setCommitting(true)} />
+        </>
       )}
       {loading || !overview ? (
         <Center flex="1" gap="3">
@@ -77,6 +107,7 @@ export function Editor({ projectId }: { projectId: string }) {
       )}
       {overview && <ProblemsPanel />}
       <CollisionPrompt />
+      {committing && <CommitDialog onClose={() => setCommitting(false)} />}
     </Box>
   );
 }

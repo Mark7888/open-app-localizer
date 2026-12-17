@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { editorView, row } from "../test/fakeApi";
-import { ancestors, isMissing, matchesFilters, oneLine, rowId, visibleRows, type VisibleOptions } from "./rows";
+import { ancestors, isMissing, isUnknownKey, matchesFilters, nextStop, oneLine, rowId, visibleRows, type VisibleOptions } from "./rows";
 
 const rows = editorView().rows;
 const none: VisibleOptions = { collapsed: new Set(), filters: [], search: "", side: "right" };
@@ -60,5 +60,40 @@ describe("row helpers", () => {
 
   it("shows line breaks as arrows on one line", () => {
     expect(oneLine("a\nb\r\nc")).toBe("a↵b↵c");
+  });
+});
+
+describe("nextStop", () => {
+  const ids = (side: "left" | "right") => {
+    const out: string[] = [];
+    let at = "";
+    for (let i = 0; i < rows.length; i++) {
+      at = nextStop(rows, at, 1, side);
+      if (!at || out.includes(at)) break;
+      out.push(at);
+    }
+    return out.map((id) => rows.find((r) => r.id === id)?.dotted);
+  };
+
+  it("stops at changes, missing values and problems, skipping groups", () => {
+    expect(ids("left")).toEqual(["title"]);
+    expect(ids("right")).toEqual(["home.cta"]);
+  });
+
+  it("wraps around in both directions", () => {
+    const cta = rows.find((r) => r.dotted === "home.cta")?.id ?? "";
+    expect(nextStop(rows, cta, 1, "right")).toBe(cta);
+    expect(nextStop(rows, cta, -1, "right")).toBe(cta);
+  });
+
+  it("finds nothing in an empty list", () => {
+    expect(nextStop([], "", 1, "right")).toBe("");
+  });
+});
+
+describe("isUnknownKey", () => {
+  it("is a translation-only key added since the snapshot", () => {
+    expect(isUnknownKey(row({ path: ["x"], right: { kind: "string", value: "X", state: "added", present: true } as never }))).toBe(true);
+    expect(isUnknownKey(row({ path: ["x"], right: { kind: "string", value: "X", state: "unchanged", present: true } as never }))).toBe(false);
   });
 });

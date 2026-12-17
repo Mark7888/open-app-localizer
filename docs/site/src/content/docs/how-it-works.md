@@ -4,9 +4,8 @@ description: Snapshots, the primary language and the four review steps.
 ---
 
 This page describes the workflow Open App Localizer is built around. The
-current version clones repositories, sets up projects, handles branches,
-pulling and pushing, and has the editor with snapshots, approve and revert;
-the review steps, AI translation and Apply arrive over the next versions.
+current version has all of it except AI translation, which arrives in the
+next version: until then, you translate by hand.
 
 ## The primary language
 
@@ -45,7 +44,9 @@ steps:
    hand or with AI.
 
 Nothing is committed while any step is unfinished. When everything is done,
-**Apply** commits the translation files and snapshots, and you push.
+**Apply** commits the translation files and snapshots, and you push. See
+[The review steps](/open-app-localizer/review/the-steps/) for each step in
+detail.
 
 ## Git and GitHub
 

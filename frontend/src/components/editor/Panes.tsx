@@ -1,10 +1,10 @@
 import { Alert, Box, Grid, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { observeElementRect, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { Check, ChevronDown, ChevronRight, CircleAlert, FolderOpen, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, FolderOpen, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Cell, EditorView, Row, RowProblem } from "../../api";
-import { cellOf, isChange, visibleRows, type Side } from "../../editor/rows";
+import { cellOf, isChange, isUnknownKey, visibleRows, type Side } from "../../editor/rows";
 import { hasMod, shortcut, useIsMac } from "../../platform";
 import { useAppStore } from "../../stores/appStore";
 import { useEditorStore } from "../../stores/editorStore";
@@ -54,6 +54,7 @@ function RowSide({ row, side, lang, editable, disabled, collapsed, selected, mul
   const setValue = useEditorStore((s) => s.setValue);
   const approve = useEditorStore((s) => s.approve);
   const revert = useEditorStore((s) => s.revert);
+  const deleteKey = useEditorStore((s) => s.deleteKey);
   const cell = cellOf(row, side);
   const problems = (side === "left" ? row.leftProblems : row.rightProblems) ?? [];
 
@@ -71,7 +72,9 @@ function RowSide({ row, side, lang, editable, disabled, collapsed, selected, mul
   }
   const token = row.kind === "token";
   const canEdit = editable && token && cell.present;
-  const showActions = editable && token && canRevert(cell);
+  // A key the primary does not have can only be deleted (SPEC §12.2).
+  const unknown = editable && side === "right" && isUnknownKey(row);
+  const showActions = editable && token && canRevert(cell) && !unknown;
   return (
     <HStack
       align="flex-start"
@@ -116,6 +119,21 @@ function RowSide({ row, side, lang, editable, disabled, collapsed, selected, mul
       )}
       <HStack gap="0.5" pt="1" flexShrink={0}>
         <ProblemIcons problems={problems} />
+        {unknown && (
+          <IconButton
+            size="2xs"
+            variant="ghost"
+            colorPalette="red"
+            aria-label={t("editor.deleteKey")}
+            title={t("editor.deleteKeyTitle")}
+            opacity={selected ? 1 : 0}
+            _groupHover={{ opacity: 1 }}
+            _focusVisible={{ opacity: 1 }}
+            onClick={() => void deleteKey(lang, row.ns, row.path)}
+          >
+            <Trash2 size={14} />
+          </IconButton>
+        )}
         {showActions && (
           <HStack gap="0.5" opacity={selected ? 1 : 0} _groupHover={{ opacity: 1 }} _focusWithin={{ opacity: 1 }}>
             {isChange(cell) && (
@@ -210,7 +228,7 @@ function useTokenShortcuts(view: EditorView, side: Side) {
       if (!row || row.kind !== "token") return;
       const cell = cellOf(row, side);
       const lang = side === "left" ? view.primary : view.lang;
-      if (e.key === "Enter" && isChange(cell)) {
+      if (e.key === "Enter" && isChange(cell) && !(side === "right" && isUnknownKey(row))) {
         e.preventDefault();
         void s.approve(lang, row.ns, row.path);
       } else if (e.key === "Backspace" && canRevert(cell)) {

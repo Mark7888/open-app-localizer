@@ -1,0 +1,30 @@
+---
+title: Language changes
+description: Step 1, reviewing edits made directly in a translation.
+---
+
+Step 1 lists the translations that someone changed directly since the last
+approved state, for example a native speaker who fixed a few words in
+`de.json`. Each language is a button with its number of changes; pick one
+to open it in the right pane. You can go through the languages in any
+order.
+
+For the open language, **Approve all** keeps every change and **Revert all**
+goes back to the approved values. You can also approve or revert one value
+at a time, or edit a value before you approve it (see
+[The editor](/open-app-localizer/guides/the-editor/#approve-and-revert)).
+
+| What changed | What you can do |
+|---|---|
+| A value | Approve, revert, or edit it first |
+| A key was deleted, but the primary language still has it | Approve: the value becomes missing and is translated again in step 4. Or revert. |
+| A key was added that the primary language does not have | **Delete** only: the trash button next to the value removes it |
+| A key was renamed | Shows as a deleted key and an added one |
+| A value with a [problem](/open-app-localizer/reference/problems/), such as a lost placeholder | Fix it or revert it |
+
+Missing values are not part of step 1: every missing value is translated in
+step 4.
+
+<kbd>F8</kbd> jumps to the next change in the open language and
+<kbd>Ctrl</kbd>+<kbd>PgDn</kbd> (<kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd>) to the
+next language.

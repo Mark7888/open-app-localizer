@@ -93,6 +93,27 @@ select it:
 A missing value whose key had a translation before shows **Revert** too: it
 brings back the previous translation.
 
+A key that a translation has but the primary language does not, added since
+the last approved state, can only be removed: it shows a **Delete** button
+instead.
+
+## Undo and redo
+
+**Undo** (<kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>⌘</kbd><kbd>Z</kbd>) and
+**Redo** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or
+<kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd>), also in
+the toolbar, work on everything the app writes: edits, approve and revert,
+and every action of the [review steps](/open-app-localizer/review/the-steps/).
+
+- Each file has its own history. Undo goes back through the file of the
+  selected row, even if you changed other files in between.
+- An action that changed several files at once, such as confirming a
+  rename in every language, is undone as a whole, in every file. If you
+  changed one of those files afterwards, undo that change first.
+- The history is cleared for a file when it changes outside the app, and
+  for the whole project when you switch branches, pull, change the
+  project's settings or apply. It is not kept when you close the app.
+
 ## Search and filters
 
 The search box (<kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>⌘</kbd><kbd>F</kbd>)
@@ -113,6 +134,9 @@ jump to its key: the app selects the language, clears the search and filters
 and opens the groups around the key. See the
 [Problems list](/open-app-localizer/reference/problems/) for what each
 problem means.
+
+See [Keyboard shortcuts](/open-app-localizer/reference/keyboard-shortcuts/)
+for every shortcut.
 
 ## What the app remembers
 

@@ -409,6 +409,33 @@ func (r *Repo) LocalChanges(ctx context.Context) ([]Change, error) {
 	return ParseStatus(string(res.Stdout))
 }
 
+// ChangesIn is LocalChanges limited to paths: what a commit of those paths
+// would contain (SPEC §17.2).
+func (r *Repo) ChangesIn(ctx context.Context, paths ...string) ([]Change, error) {
+	args := append([]string{"status", "--porcelain=v2", "-z", "--untracked-files=all", "--"}, paths...)
+	res, err := r.git.Run(ctx, r.dir, localTimeout, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read the working tree status: %w", err)
+	}
+	return ParseStatus(string(res.Stdout))
+}
+
+// ShowFile reads a file as it is in rev ("HEAD"); path is relative to the
+// repository root, '/'-separated. A file rev does not have (or a rev that
+// does not exist yet, as in a repository without commits) is reported as
+// absent, not as an error.
+func (r *Repo) ShowFile(ctx context.Context, rev, path string) ([]byte, bool, error) {
+	res, err := r.git.Run(ctx, r.dir, localTimeout, "show", rev+":"+path)
+	var exit *tools.ExitError
+	if errors.As(err, &exit) && exit.Code == 128 {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read %s at %s: %w", path, rev, err)
+	}
+	return res.Stdout, true, nil
+}
+
 // ParseStatus parses `git status --porcelain=v2 -z` output.
 func ParseStatus(out string) ([]Change, error) {
 	recs := strings.Split(out, "\x00")

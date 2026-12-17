@@ -6,6 +6,7 @@ import { useIsMac } from "../../platform";
 import { useAppStore } from "../../stores/appStore";
 import { useRepoStore } from "../../stores/repoStore";
 import { relativeTime } from "../../time";
+import { ShortcutsHelp } from "../ShortcutsHelp";
 import { ThemeToggle } from "../ThemeToggle";
 import { BranchPicker } from "./BranchPicker";
 import { UnpushedDialog } from "./UnpushedDialog";
@@ -64,7 +65,7 @@ function RemoteStatus() {
   const { t } = useTranslation();
   const state = useRepoStore((s) => s.state);
   const busy = useRepoStore((s) => s.busy);
-  const pull = useRepoStore((s) => s.pull);
+  const pull = useRepoStore((s) => s.requestPull);
   const push = useRepoStore((s) => s.push);
   const [showUnpushed, setShowUnpushed] = useState(false);
   if (!state?.branch) return null;
@@ -172,6 +173,7 @@ export function RepoTopBar({ owner, repo, onToggleSettings, settingsOpen }: { ow
           <SlidersHorizontal size={18} />
         </IconButton>
       )}
+      <ShortcutsHelp />
       <ThemeToggle />
       <IconButton aria-label={t("app.settings")} title={t("app.settings")} variant="ghost" size="sm" onClick={() => navigate({ name: "settings" })}>
         <Settings size={18} />

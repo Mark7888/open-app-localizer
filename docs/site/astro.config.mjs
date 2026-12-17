@@ -54,12 +54,24 @@ export default defineConfig({
 					],
 				},
 				{
+					label: 'Reviewing changes',
+					items: [
+						'review/the-steps',
+						'review/language-changes',
+						'review/renames',
+						'review/deletions',
+						'review/translations',
+						'review/apply-and-push',
+					],
+				},
+				{
 					label: 'Reference',
 					items: [
 						'reference/config-file',
 						'reference/snapshot-files',
 						'reference/i18next-features',
 						'reference/problems',
+						'reference/keyboard-shortcuts',
 						'reference/privacy',
 						'reference/faq',
 					],

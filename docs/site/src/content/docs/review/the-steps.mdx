@@ -1,0 +1,47 @@
+---
+title: The review steps
+description: How the stepper leads a project from changed files to a commit.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+When a project's files differ from their snapshots, the editor shows a
+**stepper** above the two panes:
+
+**① Language changes → ② Renames → ③ Deletions → ④ Translations → Apply → Push**
+
+![The stepper at step 1, with German's changes in the step bar](../../../assets/screenshots/editor.webp)
+
+The app works out where you are from the files on disk, so it is always up to
+date: after an edit in another editor, a pull or a restart it picks up where
+the files are.
+
+- The **current step** is the first one with work. It shows how much is left.
+- The steps before it show ✓. While no step has work, they all say
+  "nothing to do".
+- Step 1 has to be finished before the others: a translation someone changed
+  should be settled before the primary language's changes are carried over.
+- If new changes arrive while you work, for example after a pull, the stepper
+  can go back to an earlier step.
+
+Under the stepper, the **step bar** holds the current step's lists and
+buttons:
+
+1. [Language changes](/open-app-localizer/review/language-changes/): approve
+   or revert changes made directly in a translation.
+2. [Renames](/open-app-localizer/review/renames/): confirm which removed and
+   added keys are one renamed key.
+3. [Deletions](/open-app-localizer/review/deletions/): accept or restore keys
+   removed from the primary language.
+4. [Translations](/open-app-localizer/review/translations/): translate new and
+   changed text, and approve it.
+
+When every step is done, [Apply](/open-app-localizer/review/apply-and-push/)
+commits the project and **Push** sends it to GitHub.
+
+<Aside>
+  Everything you do in the steps is written to the files right away, so you
+  can stop at any point and continue later. Every step can be undone with
+  <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd><kbd>Z</kbd>): see
+  [Undo and redo](/open-app-localizer/guides/the-editor/#undo-and-redo).
+</Aside>

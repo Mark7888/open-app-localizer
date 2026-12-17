@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 import type {
+  ApplyInfo,
+  ApplyResult,
   DepReport,
   EditorChange,
   EditorOverview,
@@ -10,9 +12,14 @@ import type {
   Loss,
   Problem,
   RepoList,
+  RenamePair,
   RepoState,
+  ResolveState,
   Row,
+  TokenRef,
+  UndoResult,
   Settings,
+  ModeChoice,
   SwitchResult,
   UIState,
   UpdateView,
@@ -136,6 +143,35 @@ export function language(over: Partial<LanguageEntry> & { code: string }): Langu
   } as LanguageEntry;
 }
 
+/** A stepper at the given step; the counts follow from the lists given. */
+export function resolveState(over: Partial<ResolveState> = {}): ResolveState {
+  const r = {
+    current: 5,
+    changes: [],
+    renames: [],
+    deletions: [],
+    translations: [],
+    missing: 0,
+    absent: 0,
+    toApprove: 0,
+    problems: 0,
+    canApply: false,
+    ...over,
+  } as unknown as ResolveState;
+  const counts = [
+    r.changes.reduce((n, c) => n + c.count, 0),
+    r.renames.length,
+    r.deletions.length,
+    r.translations.length + r.missing + r.toApprove + r.problems,
+  ];
+  r.steps = counts.map((count, i) => ({
+    step: i + 1,
+    count,
+    status: i + 1 === r.current ? "current" : i + 1 > r.current && count > 0 ? "waiting" : "done",
+  })) as ResolveState["steps"];
+  return r;
+}
+
 /** English primary and German, with a changed, a missing and a nested key. */
 export function editorOverview(over: Partial<EditorOverview> = {}): EditorOverview {
   return {
@@ -150,6 +186,7 @@ export function editorOverview(over: Partial<EditorOverview> = {}): EditorOvervi
     collision: false,
     namespaced: false,
     ui: { language: "", collapsed: [], filters: [], problemsOpen: false } as UIState,
+    resolve: resolveState({ current: 1, changes: [{ lang: "de", count: 1 }] as never }),
     ...over,
   } as EditorOverview;
 }
@@ -254,6 +291,7 @@ export function makeApi() {
       relocateProject: vi.fn(async () => repoState()),
       removeProject: vi.fn(async () => repoState()),
       projectLanguages: vi.fn(async () => []),
+      unfinishedProjects: vi.fn(async () => [] as string[]),
       onChange: vi.fn((fn: (s: RepoState) => void) => {
         listeners.push(fn);
         return () => {
@@ -282,6 +320,29 @@ export function makeApi() {
       removeLanguage: vi.fn(async () => editorOverview({ languages: editorOverview().languages.slice(0, 1) })),
       useLiteralDots: vi.fn(async () => repoState()),
       saveUI: vi.fn(async () => {}),
+      undo: vi.fn<(lang: string, ns: string) => Promise<UndoResult>>(async () => ({ done: true, label: "x", overview: editorOverview() }) as UndoResult),
+      redo: vi.fn<(lang: string, ns: string) => Promise<UndoResult>>(async () => ({ done: true, label: "x", overview: editorOverview() }) as UndoResult),
+      approveAll: vi.fn<(lang: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      revertAll: vi.fn<(lang: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      deleteKey: vi.fn<(lang: string, ns: string, path: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      confirmRenames: vi.fn<(pairs: RenamePair[]) => Promise<EditorOverview>>(async () => editorOverview()),
+      declineRenames: vi.fn<(pairs: RenamePair[]) => Promise<EditorOverview>>(async () => editorOverview()),
+      acceptDeletions: vi.fn<(refs: TokenRef[]) => Promise<EditorOverview>>(async () => editorOverview()),
+      restoreDeletion: vi.fn<(ns: string, path: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      startTranslations: vi.fn<(choices: ModeChoice[]) => Promise<EditorOverview>>(async () => editorOverview()),
+      addMissingKeys: vi.fn(async () => editorOverview()),
+      applyInfo: vi.fn(
+        async () =>
+          ({
+            message: "i18n: add 1 key; update de",
+            summary: { added: 1, changed: 0, renamed: 0, deleted: 0, languages: ["de"] },
+            files: [{ path: "locales/de.json", kind: "modified" }],
+            author: { name: "Me", email: "me@example.com" },
+            authorError: "",
+            unfinished: false,
+          }) as unknown as ApplyInfo,
+      ),
+      apply: vi.fn<(message: string) => Promise<ApplyResult>>(async () => ({ state: repoState(), overview: editorOverview({ unfinished: false, resolve: resolveState({ canApply: true }) }) }) as ApplyResult),
       onChange: vi.fn((fn: (c: EditorChange) => void) => {
         editorListeners.push(fn);
         return () => {

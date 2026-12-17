@@ -14,7 +14,9 @@ import (
 	"github.com/Mark7888/open-app-localizer/internal/fsx"
 	"github.com/Mark7888/open-app-localizer/internal/i18n"
 	"github.com/Mark7888/open-app-localizer/internal/project"
+	"github.com/Mark7888/open-app-localizer/internal/resolve"
 	"github.com/Mark7888/open-app-localizer/internal/snapshot"
+	"github.com/Mark7888/open-app-localizer/internal/undo"
 	"github.com/Mark7888/open-app-localizer/internal/validate"
 	"github.com/Mark7888/open-app-localizer/internal/watch"
 )
@@ -54,10 +56,26 @@ type editorState struct {
 	projectID string
 	model     *snapshot.Model
 	problems  []validate.Problem
+	// history is the undo and redo history of the files OAL wrote (SPEC
+	// §15); in memory only.
+	history *undo.History
 }
 
 func newEditorState() editorState {
-	return editorState{own: watch.NewOwn(), changes: make(chan struct{}, 1), done: make(chan struct{})}
+	return editorState{own: watch.NewOwn(), changes: make(chan struct{}, 1), done: make(chan struct{}), history: undo.New()}
+}
+
+// undoKey is the history a written file belongs to: the language file
+// itself, or the language file a snapshot belongs to, relative to the
+// repository root (SPEC §15.2).
+func undoKey(repoDir, path string) string {
+	r, err := filepath.Rel(repoDir, path)
+	if err != nil {
+		return filepath.ToSlash(path)
+	}
+	parts := strings.Split(filepath.ToSlash(r), "/")
+	parts = slices.DeleteFunc(parts, func(p string) bool { return p == project.SnapshotDir })
+	return strings.Join(parts, "/")
 }
 
 // ownWriter writes the project's files and records each write so the
@@ -150,6 +168,8 @@ func (s *Session) outsideChange(rs *repoSession, paths []string) {
 		if r == project.FileName {
 			configChanged = true
 		}
+		// An outside change clears that file's undo history (SPEC §15.4).
+		rs.ed.history.Clear(undoKey(rs.dir, p))
 		rel = append(rel, r)
 	}
 	s.d.Logger.Debug("files changed outside", "repo", rs.owner+"/"+rs.name, "files", len(rel))
@@ -279,6 +299,8 @@ type EditorOverview struct {
 	Namespaced bool                   `json:"namespaced"`
 	// UI is the remembered view state (SPEC §10.9).
 	UI config.UIState `json:"ui"`
+	// Resolve is the stepper (SPEC §12).
+	Resolve resolve.State `json:"resolve"`
 }
 
 // Editor is the service behind the two-pane editor (SPEC §11): the file
@@ -309,14 +331,38 @@ func (e *Editor) withProjectIn(with func(func(rs *repoSession) error) error, fn 
 // and returns the new overview. A failed operation drops the cached model,
 // so the next call reads what actually reached the disk.
 func (e *Editor) change(what string, fn func(m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
-	return e.changeIn(e.s.withRepo, what, fn)
+	return e.record(what, func(_ *repoSession, m *snapshot.Model, w snapshot.Writer) error { return fn(m, w) })
 }
 
-// changeIn is change under the given lock helper (see withProjectIn).
+// changeIn is change under the given lock helper (see withProjectIn),
+// for operations that are not undone (adding and removing a language):
+// the files they touch lose their undo history.
 func (e *Editor) changeIn(with func(func(rs *repoSession) error) error, what string, fn func(m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
+	return e.changeWith(with, what, false, func(_ *repoSession, m *snapshot.Model, w snapshot.Writer) error { return fn(m, w) })
+}
+
+// changeWith runs one operation that writes files. With record, the files
+// it wrote become one undo entry (SPEC §15.1); otherwise their histories
+// are cleared. The entry is recorded even when the operation failed half
+// way, so what did reach the disk can be undone.
+func (e *Editor) changeWith(with func(func(rs *repoSession) error) error, what string, record bool, fn func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
 	var o EditorOverview
 	err := e.withProjectIn(with, func(rs *repoSession, m *snapshot.Model) error {
-		if err := fn(m, ownWriter{rs.ed.own}); err != nil {
+		rec := undo.NewRecorder(ownWriter{rs.ed.own})
+		err := fn(rs, m, rec)
+		changes := rec.Changes()
+		keys := make([]string, 0, len(changes))
+		for _, c := range changes {
+			keys = append(keys, undoKey(rs.dir, c.Path))
+		}
+		if record {
+			rs.ed.history.Record(what, keys, changes)
+		} else {
+			for _, k := range keys {
+				rs.ed.history.Clear(k)
+			}
+		}
+		if err != nil {
 			rs.ed.model = nil
 			return fmt.Errorf("%s: %w", what, err)
 		}
@@ -327,11 +373,19 @@ func (e *Editor) changeIn(with func(func(rs *repoSession) error) error, what str
 	return o, err
 }
 
+// record is change for an operation that can be undone, with access to
+// the repository (for the session file).
+func (e *Editor) record(what string, fn func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
+	return e.changeWith(e.s.withRepo, what, true, fn)
+}
+
 func (e *Editor) overview(rs *repoSession, m *snapshot.Model) EditorOverview {
 	o := editor.BuildOverview(m, rs.ed.problems)
+	sess := e.loadUI(rs)
 	return EditorOverview{
 		ProjectID: rs.ed.projectID, Languages: o.Languages, Strays: o.Strays, Problems: o.Problems,
-		Unfinished: o.Unfinished, Collision: o.Collision, Namespaced: o.Namespaced, UI: e.loadUI(rs).UI,
+		Unfinished: o.Unfinished, Collision: o.Collision, Namespaced: o.Namespaced, UI: sess.UI,
+		Resolve: resolve.Compute(m, rs.ed.problems, sess),
 	}
 }
 
@@ -386,9 +440,24 @@ func (e *Editor) View(lang string) (editor.View, error) {
 }
 
 // SetValue writes a token's value (SPEC §11.6). path is the row's path.
+// A translation typed into a missing token is remembered as filled in, so
+// it is reviewed in step 4 rather than step 1 (SPEC §12.2).
 func (e *Editor) SetValue(lang, ns, path, value string) (EditorOverview, error) {
-	return e.change("save "+i18n.ParseID(path).Dotted(), func(m *snapshot.Model, w snapshot.Writer) error {
-		return m.SetValue(w, lang, ns, i18n.ParseID(path), &value)
+	p := i18n.ParseID(path)
+	return e.record("save "+p.Dotted(), func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error {
+		f := m.File(lang, ns)
+		wasNull := false
+		if f != nil && lang != m.Project.Primary {
+			cur := snapshot.LeafAt(f.Tree, p)
+			wasNull = cur != nil && cur.Kind == i18n.KindNull
+		}
+		if err := m.SetValue(w, lang, ns, p, &value); err != nil {
+			return wrap("save "+p.Dotted(), err)
+		}
+		if wasNull {
+			e.editSession(rs, func(s *config.SessionState) { s.AddFilled(config.TokenRef{Lang: lang, NS: ns, Path: path}) })
+		}
+		return nil
 	})
 }
 
@@ -490,6 +559,22 @@ func (e *Editor) UseLiteralDots() (RepoState, error) {
 		next, _, err := c.Update(id, project.Input{Name: p.Name, Path: p.Path, Layout: p.Layout, Primary: p.Primary, LiteralDots: true})
 		return next, wrap("use literal dots", err)
 	}, nil)
+}
+
+// editSession changes the session file of the selected project on the
+// current branch. A session file that cannot be written is logged, not
+// returned: it holds hints (declined renames, filled tokens), and the
+// files on disk are the truth.
+func (e *Editor) editSession(rs *repoSession, fn func(*config.SessionState)) {
+	path := e.sessionPath(rs)
+	if path == "" {
+		return
+	}
+	s := e.loadUI(rs)
+	fn(&s)
+	if err := config.SaveSession(path, s); err != nil {
+		e.s.d.Logger.Warn("the session file could not be written", "error", err)
+	}
 }
 
 // SaveUI remembers the editor's view state for the selected project on

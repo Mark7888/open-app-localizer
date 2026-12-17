@@ -1,0 +1,37 @@
+---
+title: Renames
+description: Step 2, matching removed and added keys so translations follow a renamed key.
+---
+
+To a file, renaming `home.title` to `pages.home.title` looks like one key
+removed and another added. Step 2 finds these pairs in the primary language
+so the existing translations can move to the new key instead of being
+deleted and translated again.
+
+A removed key and an added key are suggested as a pair when:
+
+- their values are the same (**same value**);
+- their values are at least 90% alike (**rename + change**): the
+  translations move to the new key and are then translated again in step 4,
+  with the old text shown as the previous value;
+- in a project with namespaces, the key went to another namespace file
+  (**moved from common → settings**).
+
+## The matching table
+
+![The matching table of step 2](../../../assets/screenshots/review-renames.webp)
+
+Each removed key is a row, with the value it had. Its **New key** list holds
+every candidate, best match first; the app preselects one per row, by value
+and then by how alike the key names are. Choose **Not a rename** when the
+keys only look alike.
+
+- **Confirm** renames the key in every language and snapshot, keeping the
+  translations, at the new key's position.
+- **Decline** says the keys are not a rename. The app does not suggest them
+  again: the removed key goes to step 3 and the added key to step 4.
+- **Confirm all suggestions** confirms every row as it is set, and declines
+  the rows set to **Not a rename**.
+
+The forms of a plural key (`items_one`, `items_other`, …) are renamed
+together.

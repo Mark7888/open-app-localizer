@@ -308,7 +308,7 @@ After every fetch OAL computes ahead/behind against the upstream
 
 Before pulling, if **any project** has unfinished resolve work (§10.6), OAL
 warns: "You have unfinished changes. It is safer to finish and apply them first.
-Pull anyway?"
+Pull anyway?" The warning names the projects with unfinished work.
 
 Pull runs **`git pull --rebase`**, explicit, so behaviour does not depend on the
 user's `pull.rebase`/`pull.ff` config:
@@ -686,6 +686,9 @@ Unfinished work blocks Apply for that project and triggers the pull warning
 Per repo + branch + project in `state/<repo>/session/<branch>/<project-id>.json`:
 
 - **declined rename pairs** (so they aren't suggested again);
+- **confirmed renames** (for the commit message, §17.2);
+- **filled values:** translation tokens the user filled in from `null` in
+  step 4, so step 1 leaves them to step 4 (§12.2);
 - **AI history** per token (translator ↔ reviewer exchanges, verdicts) (§14.5);
 - UI state: selected language, collapsed nodes (everything starts expanded),
   filters, and whether the problems panel is open.
@@ -802,15 +805,28 @@ A stepper shows where the project is:
 
 - The stepper is computed from disk state (§10), per project.
 - Only the current step is clickable. Completed steps show ✓; steps with
-  nothing to do are skipped (shown as ✓ with "nothing to do").
-- Step 1 must be complete before steps 2–4 become available.
+  nothing to do are skipped (shown as ✓ with "nothing to do"). Disk state
+  cannot tell a finished step from one that never had work, so every step
+  before the current one shows ✓, and "nothing to do" while no step has work.
+  A step with work shows its count.
+- The current step is the first one with work, in order. Step 1 must be
+  complete before steps 2–4 become available.
+- Below the stepper a **step bar** holds the current step's actions and lists.
+  When no step has work and the project has no unfinished work, it offers
+  **Apply**.
 - When new changes arrive (§7.6, §10.7), the stepper re-evaluates and may move
   back.
 
 ### 12.2 Step 1: Changes in non-primary languages
 
 **Available when** any non-primary language has tokens that differ from its
-snapshot, excluding `null`s that came from step 4 (those are filled in step 4).
+snapshot, excluding `null`s and values filled in from `null`.
+
+Disk state does not record where a `null` came from, so **every `null` is
+step-4 work**: step 1 only shows non-null differences and deleted keys. A
+value the user fills in from `null` in step 4 is remembered in the session
+(§10.9) and stays step-4 work (it needs approval there, not in step 1). A
+translation that differs from its snapshot for any other reason is step 1.
 
 - Review mode: the file list shows a count per language. The user goes through
   languages **in any order**.
@@ -849,12 +865,17 @@ value): a **matching table**. Each removed key has a dropdown of candidate new
 keys (best match pre-selected by value similarity, then path similarity) or
 "Not a rename".
 
-Actions per row: **Confirm** / **Decline**, plus **Confirm all suggestions**.
+Actions per row: **Confirm** / **Decline**, plus **Confirm all suggestions**
+(rows set to "Not a rename" are declined by it).
+
+Plural forms (`_one`, `_other`, …) move together: renaming one form of a
+plural key renames the whole group.
 
 - **Confirm:** renames the key in every language file and snapshot, keeping
   values, at the primary's position.
-- **Decline:** remembered (§10.9). The removed key goes to step 3, the added
-  key to step 4.
+- **Decline:** remembered (§10.9) for every candidate of the row, so none of
+  them is suggested again. The removed key goes to step 3, the added key to
+  step 4.
 
 ### 12.4 Step 3: Deletions (primary)
 
@@ -865,21 +886,31 @@ Primary tokens in the snapshot but not in the file (after renames):
 - **Restore:** puts the key back into the primary at its original position with
   the snapshot value.
 
+Plural groups are accepted or restored together.
+
 ### 12.5 Step 4: Additions and changes (primary)
 
 Primary tokens **added** or **changed** (after renames), plus any `null`s.
 
 1. For each token, choose **Manual** or **Automatic (AI)**, per token and per
-   language. Bulk actions: "All manual", "All automatic", per-language
-   ("Hungarian: manual").
-2. Choosing a mode **approves the primary token** (copies into the primary
-   snapshot) and sets the non-primary values to `null` (§10.4).
+   language, in a grid of tokens × languages. Bulk actions: "All manual",
+   "All automatic", per-language ("Hungarian: manual"). **Start translating**
+   applies the choices.
+2. Starting **approves the primary token** (copies into the primary
+   snapshot) and sets the non-primary values to `null` (§10.4), every plural
+   form the language needs.
 3. **Manual:** the user fills in the `null`s in the editor (filter "missing").
    Each filled value shows as changed and **needs approval** (same controls as
    step 1).
 4. **Automatic:** runs the AI pipeline (§14) for the chosen languages. Results
    are written to the files and **need approval**. The reviewer's verdict is
    shown per token.
+
+Once no token waits for a mode, the step bar shows what is left: the number of
+missing values (with **Show missing**, which turns on the "missing" filter), the
+values that need approval (with **Approve all** for the open language), and
+the blocking problems. Keys a translation lacks entirely can be added as
+`null` with **Add missing keys**, so they can be filled in.
 
 Step 4 is done when there are no `null`s, every token matches its snapshot, and
 there are no blocking problems.
@@ -1063,15 +1094,28 @@ resulting `null`s), and AI writes.
   confirm rename in every language) is **one entry** that is undone as a whole,
   in every file it touched, whichever of those files is active.
 
+A language file and its snapshot share one history: an action on a token
+changes both, and they are undone together. Undo and redo act on the file of
+the selected row (the open language, in the selected row's namespace).
+
+An entry that spans several files can only be undone when it is the latest
+entry in **all** of them; otherwise OAL says which action has to be undone
+first. If a file no longer holds what the entry wrote (changed outside OAL
+before the watcher reported it), the entry is dropped, that file's history is
+cleared, and nothing is written. The history keeps the latest 200 entries per
+file.
+
 ### 15.3 Keys
 
 Ctrl/⌘+Z, Ctrl+Shift+Z / Ctrl+Y / ⇧⌘Z (§16). Undo inside a text cell being
 edited is the text field's own undo; after the cell commits it's a file entry.
+The toolbar has Undo and Redo buttons too.
 
 ### 15.4 Clearing
 
 Undo history is cleared on: an **outside change** to that file, **branch
-switch**, **Apply**, **commit**, and **restart** (not persisted).
+switch**, **pull**, **force pull**, changes to the **repo config** (§8.5),
+**Apply**, **commit**, and **restart** (not persisted).
 
 ## 16. Keyboard shortcuts
 
@@ -1088,7 +1132,11 @@ switch**, **Apply**, **commit**, and **restart** (not persisted).
 | Settings | Ctrl+, | ⌘, |
 | Next / previous language | Ctrl+PgDn / Ctrl+PgUp | ⌘⌥↓ / ⌘⌥↑ |
 
-Shortcuts are listed in a help overlay (`?` button in the toolbar).
+Shortcuts are listed in a help overlay (keyboard button in the top bar).
+Undo, redo and the arrow-key shortcuts are left to a text field while one
+has focus. F8 visits the rows with a change, a missing value or a problem on
+the edited side, wrapping around; it clears the search and filters so the row
+is visible.
 
 ## 17. Apply, commit and push
 
@@ -1100,10 +1148,18 @@ Opens the commit dialog.
 ### 17.2 Commit dialog
 
 - **Message pre-filled algorithmically** from the change summary. Example:
-  `i18n(web): add 12 keys, rename 3, delete 1; update de, fr, ja`. The
-  project name appears when the repo has more than one project. Editable.
-- Lists the files that will be committed.
-- Author from the user's git config (§3.4). Missing → error with instructions.
+  `i18n(web): add 12 keys, change 2, rename 3, delete 1; update de, fr, ja`.
+  The counts compare the primary snapshot in `HEAD` with the one on disk
+  (renames from the session, §10.9); the languages are those with changed
+  files. With nothing to count it reads `i18n: update snapshots`. The project
+  name appears when the repo has more than one project. Editable; an empty
+  message is refused.
+- Lists the files that will be committed (`git status` of the commit paths),
+  with whether each is added, modified or deleted. Nothing to commit → error.
+- Author from the user's git config (§3.4). Missing → error with instructions,
+  and Commit stays disabled.
+- Apply checks again that the project has no unfinished work (§10.6) before
+  committing.
 
 ### 17.3 What is committed
 
@@ -1123,7 +1179,8 @@ is cleared (§15.4), and the stepper returns to "nothing to do".
 
 ### 17.4 Push
 
-- "N commits not pushed" + **Push** in the top bar.
+- "N commits not pushed" + **Push** in the top bar; the stepper ends with a
+  Push button too.
 - `git push` (with `-u origin <branch>` when there is no upstream yet).
 - **Rejected** (non-fast-forward): OAL fetches automatically and shows the
   "remote has changes" state (§7.3). The user pulls (§7.4). If that conflicts,

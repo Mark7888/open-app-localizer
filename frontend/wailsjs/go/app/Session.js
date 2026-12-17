@@ -94,6 +94,10 @@ export function SwitchBranch(arg1, arg2) {
   return window['go']['app']['Session']['SwitchBranch'](arg1, arg2);
 }
 
+export function UnfinishedProjects() {
+  return window['go']['app']['Session']['UnfinishedProjects']();
+}
+
 export function Unpushed() {
   return window['go']['app']['Session']['Unpushed']();
 }
