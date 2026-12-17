@@ -2,7 +2,8 @@
 // embeds it and Settings → About can show it (SPEC §20.6, CLAUDE.md).
 //
 // It lists the Go modules the app is built from, for every OS it ships on,
-// and the npm packages in the frontend bundle. Where there is no Go (the
+// the npm packages in the frontend bundle, and the CLDR plural tables the Go
+// side embeds. Where there is no Go (the
 // npm-only CI job, which throws its build away) the file is written without
 // the Go part and says so on the console.
 import { execFileSync } from "node:child_process";
@@ -23,6 +24,7 @@ execFileSync(
     "--goos", "windows,darwin,linux",
     "--go-optional",
     "--npm", ui,
+    "--data", join(repo, "internal", "i18n", "cldr", "notices.json"),
     "--out", join(ui, "public", "THIRD_PARTY_NOTICES.txt"),
   ],
   { stdio: "inherit" },

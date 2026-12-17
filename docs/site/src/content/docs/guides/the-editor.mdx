@@ -1,0 +1,121 @@
+---
+title: The editor
+description: The file list, the two panes, editing values, approving and reverting, search, filters and the problems panel.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Opening a project shows its translations in the editor: the languages on the
+left, the primary language and the selected language side by side, and the
+problems panel at the bottom.
+
+![The editor, with German selected](../../../assets/screenshots/editor.webp)
+
+## The file list
+
+Every language of the project is listed by name and file. The primary
+language is first, marked with a star. Under each name, coloured counts show
+what is waiting in that language, like `git status`:
+
+| Count | Means |
+|---|---|
+| **+3** | 3 keys added since the last approved state |
+| **~2** | 2 values changed |
+| **−1** | 1 key deleted |
+| **?4** | 4 values missing: they need a translation |
+| a red number | errors in that language |
+| an outlined number | warnings in that language |
+
+Files in the project folder that are not a language file, such as
+`pt_BR.json` (an underscore instead of a hyphen), are listed with a warning
+sign and ignored. See [Languages](/open-app-localizer/guides/languages/) to
+add or remove a language.
+
+## The two panes
+
+The **left pane** is the primary language and is read-only. The **right pane**
+is the language selected in the file list, and you edit it in place.
+
+Both panes show the same rows, so a key always sits next to its translation.
+Where one side has a key the other lacks, that side shows an empty
+placeholder row ("not in this language"). Expanding or collapsing a key
+group works on both sides at once. Large files stay fast: only the rows on
+screen are drawn.
+
+When you select the **primary language** in the file list, the left pane
+becomes editable and the right pane is greyed out.
+
+Rows are coloured by their state against the last approved state (see
+[How it works](/open-app-localizer/how-it-works/)):
+
+- **green:** added,
+- **yellow:** changed,
+- **red:** deleted,
+- **purple, "missing · needs a translation":** the value is `null` and needs
+  a translation.
+
+Click a key or a value to select its row. Under it you see the **previous
+value**, the last approved one, with the characters that changed
+highlighted, and any problem of that key in full.
+
+## Editing a value
+
+Click a value (or select it and press <kbd>Enter</kbd>) to edit it.
+
+- <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels.
+- <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a line break.
+- Your input is also saved when you leave the cell, and two seconds after you
+  stop typing.
+
+Values with line breaks grow to show every line. The **Multi-line cells**
+toggle in the toolbar keeps every cell on one line instead, with `↵` for each
+line break.
+
+<Aside>
+  If the file changes on disk while you are typing in one of its values, for
+  example because you saved it in another editor or pulled, the app shows
+  your input and the value on disk side by side and asks which one to keep.
+  Everything else from the change on disk is loaded either way.
+</Aside>
+
+## Approve and revert
+
+A changed, added or deleted value shows two buttons when you hover over or
+select it:
+
+- **Approve** (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>, <kbd>⌘</kbd><kbd>↩</kbd> on
+  a Mac) takes the value as it is now as the new approved state. Approving a
+  translation that someone deleted while the primary language still has the
+  key marks it as missing instead, so it gets translated again.
+- **Revert** (<kbd>Ctrl</kbd>+<kbd>Backspace</kbd>, <kbd>⌘</kbd><kbd>⌫</kbd>)
+  goes back to the approved value. Reverting an added key removes it.
+
+A missing value whose key had a translation before shows **Revert** too: it
+brings back the previous translation.
+
+## Search and filters
+
+The search box (<kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>⌘</kbd><kbd>F</kbd>)
+finds keys and values in both panes; <kbd>Esc</kbd> clears it. While you
+search, collapsed groups open so every match shows.
+
+**Show only** narrows the rows to **Changed**, **Missing**, or **Errors and
+warnings** of the language you are editing. Choose more than one to see rows
+that match any of them. The groups above a matching key stay visible, so
+you always see where it is.
+
+## The problems panel
+
+The panel at the bottom lists every error and warning in the project, with
+their counts in its header. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>
+(<kbd>⇧</kbd><kbd>⌘</kbd><kbd>M</kbd>) shows or hides it. Click a problem to
+jump to its key: the app selects the language, clears the search and filters
+and opens the groups around the key. See the
+[Problems list](/open-app-localizer/reference/problems/) for what each
+problem means.
+
+## What the app remembers
+
+For each project and branch, the app remembers the selected language, the
+collapsed groups, the filters and whether the problems panel is open, and
+restores them the next time you open the project.

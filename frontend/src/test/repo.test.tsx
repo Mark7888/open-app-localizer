@@ -58,14 +58,14 @@ describe("opening a repository", () => {
     expect(await screen.findByText("fatal: repository not found")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(api.session.retry).toHaveBeenCalled();
-    expect(await screen.findByText("web is set up")).toBeInTheDocument();
+    expect(await screen.findByTestId("editor")).toBeInTheDocument();
   });
 
   it("closes the repository when the screen goes away", async () => {
     vi.resetModules();
     const { RepoScreen } = await import("../screens/RepoScreen");
     const view = renderUI(<RepoScreen owner="me" repo="web" />);
-    await screen.findByText("web is set up");
+    await screen.findByTestId("editor");
     view.unmount();
     await waitFor(() => expect(api.session.close).toHaveBeenCalled());
   });
@@ -111,7 +111,7 @@ describe("the top bar", () => {
 
   it("fetches on Ctrl+Shift+F", async () => {
     await renderRepo();
-    await screen.findByText("web is set up");
+    await screen.findByTestId("editor");
     await userEvent.keyboard("{Control>}{Shift>}F{/Shift}{/Control}");
     await waitFor(() => expect(api.session.fetchNow).toHaveBeenCalled());
   });
@@ -243,7 +243,7 @@ describe("projects", () => {
         { name: "Website", path: "apps/web/public/locales", layout: "namespaced", primary: "de", literalDots: true },
       ]),
     );
-    expect(await screen.findByText("web is set up")).toBeInTheDocument();
+    expect(await screen.findByTestId("editor")).toBeInTheDocument();
   });
 
   it("blocks a folder that mixes layouts", async () => {
@@ -296,7 +296,8 @@ describe("projects", () => {
     await renderRepo();
     await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Project" }), "p2");
     expect(api.session.selectProject).toHaveBeenCalledWith("p2");
-    expect(await screen.findByText("mobile is set up")).toBeInTheDocument();
+    // The editor reloads for the newly selected project.
+    await waitFor(() => expect(api.editor.overview).toHaveBeenCalledTimes(2));
   });
 
   it("edits and removes projects in repo settings", async () => {

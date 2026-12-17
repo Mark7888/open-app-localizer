@@ -201,11 +201,6 @@
       "unreadableBody": "Open App Localizer does not change this file. Fix it in the clone (or on GitHub and pull), then fetch.",
       "problemsTitle": "The project settings have problems"
     },
-    "ready": {
-      "title": "{{project}} is set up",
-      "body": "Primary language: {{primary}}. Folder: {{path}} ({{layout}}).",
-      "editorSoon": "The translation editor arrives in the next version of Open App Localizer. Until then you can switch branches, pull, push and manage projects here."
-    },
     "broken": {
       "title": "The folder of {{project}} is missing",
       "body": "{{path}} no longer exists on this branch, or holds no language files. It may have been moved or deleted in a commit.",
@@ -337,5 +332,97 @@
   },
   "errors": {
     "unknown": "Something went wrong."
+  },
+  "editor": {
+    "loading": "Reading the project…",
+    "languages": "Languages",
+    "primary": "primary",
+    "primaryPane": "{{name}} ({{code}}) · primary, read-only",
+    "primaryPaneEditable": "{{name}} ({{code}}) · primary, editing",
+    "targetPane": "{{name}} ({{code}})",
+    "primarySelected": "The primary language is open on the left. Choose another language to translate.",
+    "counts": {
+      "added": "{{count}} added",
+      "changed": "{{count}} changed",
+      "deleted": "{{count}} deleted",
+      "missing": "{{count}} missing",
+      "errors_one": "{{count}} error",
+      "errors_other": "{{count}} errors",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings"
+    },
+    "strayUnknown": "Unknown language file, ignored. Language files are named by code, like de.json or pt-BR.json (no underscores).",
+    "strayLayout": "Does not match the project's layout; ignored.",
+    "languageMenu": "Actions for {{name}}",
+    "addLanguage": "Add language",
+    "removeLanguage": "Remove language…",
+    "search": "Search keys and values",
+    "searchShortcut": "Search keys and values ({{shortcut}})",
+    "filters": {
+      "label": "Show only",
+      "changed": "Changed",
+      "missing": "Missing",
+      "problems": "Errors and warnings"
+    },
+    "multiline": "Multi-line cells",
+    "multilineOn": "Cells grow to show line breaks. Click to keep every cell on one line.",
+    "multilineOff": "Cells stay on one line and show ↵ for line breaks. Click to let them grow.",
+    "noRows": "No keys to show.",
+    "noMatches": "No keys match the search and filters.",
+    "expand": "Expand {{key}}",
+    "collapse": "Collapse {{key}}",
+    "missing": "missing · needs a translation",
+    "deletedValue": "deleted",
+    "placeholder": "not in this language",
+    "invalid": "not a string",
+    "edit": "Edit {{key}}",
+    "approve": "Approve",
+    "approveTitle": "Approve: take this value as the new approved state ({{shortcut}})",
+    "revert": "Revert",
+    "revertTitle": "Revert: go back to the approved value ({{shortcut}})",
+    "previous": "Previous value:",
+    "previousEmpty": "(empty)",
+    "readOnly": "{{file}} is not valid JSON and stays read-only until it is fixed: {{error}}",
+    "state": {
+      "added": "added",
+      "changed": "changed",
+      "deleted": "deleted",
+      "missing": "missing"
+    },
+    "conflict": {
+      "title": "This value changed on disk",
+      "body": "{{key}} was changed outside Open App Localizer while you were editing it. Which version do you want to keep?",
+      "mine": "Your input",
+      "disk": "On disk",
+      "keepMine": "Keep my input",
+      "useDisk": "Use the version on disk"
+    },
+    "problems": {
+      "title": "Problems",
+      "toggle": "Problems ({{shortcut}})",
+      "none": "No problems.",
+      "blocks": "blocks Apply",
+      "summary": "{{errors}}, {{warnings}}"
+    },
+    "add": {
+      "title": "Add a language",
+      "intro": "The new language gets a file for every namespace with every key missing, in the primary's order, ready to translate.",
+      "search": "Find a language or type a code",
+      "useCode": "Add {{code}}",
+      "none": "No language matches. Type a code like pt-BR or zh-Hant to add it.",
+      "button": "Add"
+    },
+    "remove": {
+      "title": "Remove {{name}}?",
+      "body": "This deletes the language's files and snapshots from the working tree:",
+      "confirm": "Remove language"
+    },
+    "collision": {
+      "title": "Does this project use literal dots?",
+      "body": "{{key}} is both a key with dots in it and a nested key. With literal dots (keySeparator: false), keys like \"home.title\" are names of their own and are never split at the dots.",
+      "question": "Does this project set keySeparator: false in its i18next options?",
+      "yes": "Yes, use literal dots",
+      "no": "No"
+    }
   }
 }

@@ -1,12 +1,13 @@
 // The one place the frontend calls Go (CLAUDE.md): every call goes through
 // the generated Wails bindings in wailsjs/, wrapped so that a failure is
 // always an ApiError carrying Go's message.
+import * as EditorBinding from "../../wailsjs/go/app/Editor";
 import * as ReposBinding from "../../wailsjs/go/app/Repos";
 import * as SessionBinding from "../../wailsjs/go/app/Session";
 import * as SettingsBinding from "../../wailsjs/go/app/Settings";
 import * as SystemBinding from "../../wailsjs/go/app/System";
 import * as UpdatesBinding from "../../wailsjs/go/app/Updates";
-import type { app, config, github, gitx, project, tools, update } from "../../wailsjs/go/models";
+import type { app, config, editor, github, gitx, i18n, project, tools, update, validate } from "../../wailsjs/go/models";
 import { ClipboardSetText, EventsOn } from "../../wailsjs/runtime/runtime";
 
 export type BuildInfo = app.BuildInfo;
@@ -37,6 +38,26 @@ export type ProjectInput = project.Input;
 export type Language = project.Language;
 export type Layout = "flat" | "namespaced";
 
+export type EditorOverview = app.EditorOverview;
+/** EditorChange in internal/app/editor.go; sent only as an event, so Wails generates no model for it. */
+export interface EditorChange {
+  /** Changed paths relative to the repository root; empty when the whole project should be re-read. */
+  files: string[];
+  /** A change made outside the app (another editor, git). */
+  outside: boolean;
+}
+export type LanguageEntry = editor.LanguageEntry;
+export type EditorView = editor.View;
+export type Row = editor.Row;
+export type Cell = editor.Cell;
+export type RowProblem = editor.RowProblem;
+export type FileInfo = editor.FileInfo;
+export type Problem = validate.Problem;
+export type KnownLanguage = i18n.KnownLanguage;
+export type UIState = config.UIState;
+/** A token's state against its snapshot (SPEC §10.2). */
+export type TokenState = "unchanged" | "added" | "changed" | "deleted" | "missing";
+
 export type Theme = "system" | "light" | "dark";
 export type Channel = "stable" | "beta" | "nightly";
 
@@ -44,6 +65,8 @@ export type Channel = "stable" | "beta" | "nightly";
 export const EVENT_UPDATE_CHANGED = "update:changed";
 /** EventRepoChanged in internal/app/events.go. */
 export const EVENT_REPO_CHANGED = "repo:changed";
+/** EventEditorChanged in internal/app/events.go. */
+export const EVENT_EDITOR_CHANGED = "editor:changed";
 
 /** An error from a Go call, with Go's message. */
 export class ApiError extends Error {
@@ -115,6 +138,22 @@ export const api = {
     projectLanguages: (id: string) => call(() => SessionBinding.ProjectLanguages(id)),
     /** Calls fn with the open repository's state whenever it changes; returns an unsubscribe function. */
     onChange: (fn: (s: RepoState) => void) => EventsOn(EVENT_REPO_CHANGED, (s: RepoState) => fn(s)),
+  },
+  editor: {
+    overview: () => call(() => EditorBinding.Overview()),
+    view: (lang: string) => call(() => EditorBinding.View(lang)),
+    setValue: (lang: string, ns: string, path: string, value: string) => call(() => EditorBinding.SetValue(lang, ns, path, value)),
+    setMissing: (lang: string, ns: string, path: string) => call(() => EditorBinding.SetMissing(lang, ns, path)),
+    approve: (lang: string, ns: string, path: string) => call(() => EditorBinding.Approve(lang, ns, path)),
+    revert: (lang: string, ns: string, path: string) => call(() => EditorBinding.Revert(lang, ns, path)),
+    knownLanguages: () => call(() => EditorBinding.KnownLanguages()),
+    addLanguage: (code: string) => call(() => EditorBinding.AddLanguage(code)),
+    languageFiles: (code: string) => call(() => EditorBinding.LanguageFiles(code)),
+    removeLanguage: (code: string) => call(() => EditorBinding.RemoveLanguage(code)),
+    useLiteralDots: () => call(() => EditorBinding.UseLiteralDots()),
+    saveUI: (ui: UIState) => call(() => EditorBinding.SaveUI(ui)),
+    /** Calls fn when the selected project's files change; returns an unsubscribe function. */
+    onChange: (fn: (c: EditorChange) => void) => EventsOn(EVENT_EDITOR_CHANGED, (c: EditorChange) => fn(c)),
   },
   clipboard: {
     /** Puts text on the system clipboard. */

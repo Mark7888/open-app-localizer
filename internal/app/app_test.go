@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,12 +23,36 @@ type fakeRuntime struct {
 	mu     sync.Mutex
 	events []string
 	opened []string
+	// editor, when set, receives every EditorChange sent.
+	editor chan EditorChange
 }
 
-func (f *fakeRuntime) Emit(name string, _ ...any) {
+func (f *fakeRuntime) Emit(name string, data ...any) {
+	f.mu.Lock()
+	f.events = append(f.events, name)
+	ch := f.editor
+	f.mu.Unlock()
+	if c, ok := firstArg(data).(EditorChange); ok && ch != nil {
+		select {
+		case ch <- c:
+		default: // A test that stopped listening must not block the app.
+		}
+	}
+}
+
+// Events returns the names of the events sent so far. Events also come
+// from the watcher's goroutine, so tests read them through the lock.
+func (f *fakeRuntime) Events() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.events = append(f.events, name)
+	return slices.Clone(f.events)
+}
+
+func firstArg(data []any) any {
+	if len(data) == 0 {
+		return nil
+	}
+	return data[0]
 }
 
 func (f *fakeRuntime) OpenURL(url string) {
@@ -152,8 +177,8 @@ func TestSettingsSave(t *testing.T) {
 	if v := a.Updates.Status(); v.Channel != config.ChannelBeta {
 		t.Errorf("the updater's channel is %q, want beta", v.Channel)
 	}
-	if len(rt.events) == 0 || rt.events[len(rt.events)-1] != EventUpdateChanged {
-		t.Errorf("events = %v, want an %s after the channel changed", rt.events, EventUpdateChanged)
+	if ev := rt.Events(); len(ev) == 0 || ev[len(ev)-1] != EventUpdateChanged {
+		t.Errorf("events = %v, want an %s after the channel changed", ev, EventUpdateChanged)
 	}
 }
 

@@ -115,12 +115,17 @@ func gitApp(t *testing.T, r remote) (*App, *fakeRuntime, config.Paths, chan time
 	rt := &fakeRuntime{}
 	tick := make(chan time.Time)
 	a, err := New(Deps{
-		Paths:    paths,
-		Runner:   tools.ExecRunner{},
-		Runtime:  rt,
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Now:      func() time.Time { return time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC) },
-		After:    func(time.Duration) <-chan time.Time { return tick },
+		Paths:   paths,
+		Runner:  tools.ExecRunner{},
+		Runtime: rt,
+		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now:     func() time.Time { return time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC) },
+		After:   func(time.Duration) <-chan time.Time { return tick },
+		WatchAfter: func(time.Duration) <-chan time.Time {
+			c := make(chan time.Time, 1)
+			c <- time.Time{}
+			return c
+		},
 		CloneURL: func(string, string) string { return r.bare },
 	})
 	if err != nil {
@@ -162,7 +167,7 @@ func TestOpenClonesFetchesAndFindsNoConfig(t *testing.T) {
 	if st.Config.Status != ConfigMissing || st.ProjectID != "" {
 		t.Errorf("config = %+v, want missing", st.Config)
 	}
-	if !slices.Contains(rt.events, EventRepoChanged) {
+	if !slices.Contains(rt.Events(), EventRepoChanged) {
 		t.Errorf("no %s event", EventRepoChanged)
 	}
 	l, _ := config.LoadRepos(paths.Repos())

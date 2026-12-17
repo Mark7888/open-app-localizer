@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Unicode CLDR plural rules (cldr-json cldr-core supplemental/plurals.json and ordinals.json)",
+    "version": "49",
+    "source": "https://github.com/unicode-org/cldr-json",
+    "license": "Unicode-3.0",
+    "file": "LICENSE"
+  }
+]

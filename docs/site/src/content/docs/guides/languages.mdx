@@ -1,0 +1,44 @@
+---
+title: Languages
+description: Adding and removing a language in a project.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A project's languages are the language files in its folder: `de.json` in a
+flat project, or a `de/` folder of namespace files in a namespaced one (see
+[Set up a project](/open-app-localizer/guides/set-up-a-project/)).
+
+## Add a language
+
+1. Press **Add language** at the bottom of the file list.
+2. Find the language by name or code, and pick it. To add a code that is not
+   in the list, type it, for example `es-419`, and choose **Add es-419**.
+
+The app creates the language's file, or a file for every namespace, with
+every key of the primary language in the primary's order and every value
+missing. The new language is selected and ready to translate. Its
+snapshot starts empty, so everything you translate shows as added until you
+approve it.
+
+Codes are written as BCP 47 writes them, with hyphens: `pt-BR`, `zh-Hant`.
+
+## Remove a language
+
+Open the language's menu (the **⋯** button next to it, or right-click it)
+and choose **Remove language…**. The app lists the files that will be
+deleted, the language files and their snapshots, and deletes them when you
+confirm. The primary language cannot be removed.
+
+<Aside>
+  Adding or removing a language only changes the files in your clone. Like
+  every other change, it reaches GitHub when you apply and push.
+</Aside>
+
+## Languages added outside the app
+
+A language file you add yourself, or one that arrives with a pull, is picked
+up as soon as it appears. When it has no snapshot yet, the app takes its
+values as approved where the primary language has the same keys, marks the
+keys it lacks as missing, and shows keys the primary language does not have
+as added, to delete.

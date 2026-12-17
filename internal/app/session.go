@@ -132,6 +132,9 @@ type repoSession struct {
 	stateMu sync.Mutex
 	state   RepoState
 	emit    func(RepoState)
+
+	// ed is the editor: the selected project's model and the watcher.
+	ed editorState
 }
 
 // update changes the state and sends it to the frontend.
@@ -196,6 +199,7 @@ func (s *Session) Open(owner, name string) (RepoState, error) {
 		ctx:      ctx,
 		cancel:   cancel,
 		loopDone: make(chan struct{}),
+		ed:       newEditorState(),
 		emit:     func(st RepoState) { s.d.Runtime.Emit(EventRepoChanged, st) },
 		state: RepoState{
 			Owner: entry.Owner, Name: entry.Name, ClonePath: dir, Phase: PhaseOpening,
@@ -209,8 +213,10 @@ func (s *Session) Open(owner, name string) (RepoState, error) {
 	st := s.open(rs, entry)
 	if st.Phase == PhaseReady {
 		go s.fetchLoop(rs)
+		s.startEditor(rs)
 	} else {
 		close(rs.loopDone)
+		close(rs.ed.done)
 	}
 	return st, nil
 }
@@ -349,11 +355,15 @@ func setRemote(st *RepoState, remote gitx.RemoteStatus, err error) {
 func (s *Session) refresh(rs *repoSession, preferProject string) RepoState {
 	remote, rerr := rs.repo.RemoteStatus(rs.ctx)
 	cfg := loadConfigState(rs.dir)
-	return rs.update(func(st *RepoState) {
+	st := rs.update(func(st *RepoState) {
 		setRemote(st, remote, rerr)
 		st.Config = cfg
 		st.ProjectID = pickProject(cfg, preferProject, st.ProjectID)
 	})
+	// The branch, the working tree or the config may have changed: the
+	// editor reads the project again.
+	s.invalidateEditor(rs)
+	return st
 }
 
 func pickProject(cfg ConfigState, prefer ...string) string {
@@ -447,6 +457,7 @@ func (s *Session) Close() {
 	}
 	rs.cancel()
 	<-rs.loopDone
+	rs.stopEditor()
 }
 
 // closeIf closes the open repository when it is owner/name.

@@ -93,6 +93,18 @@ package "$npm/node_modules/nofile" nofile 2.0.0 ""
 fails npm-no-license --title T --npm "$npm" --out "$work/x.txt"
 package "$npm/node_modules/nofile" nofile 2.0.0 ISC
 
+# --- Data: embedded data with a license file next to its description -------
+mkdir -p "$work/data"
+printf 'Data license text\n' >"$work/data/LICENSE"
+cat >"$work/data/notices.json" <<'JSON'
+[{ "name": "Some tables", "version": "49", "source": "https://example.test", "license": "Unicode-3.0", "file": "LICENSE" }]
+JSON
+node "$script" --title T --data "$work/data/notices.json" --out "$work/data.txt" >/dev/null
+contains data-listed "$work/data.txt" "  - Some tables 49 (Unicode-3.0)"
+contains data-text "$work/data.txt" "Data license text"
+printf '[{ "name": "x", "license": "MIT", "file": "NOPE" }]\n' >"$work/data/bad.json"
+fails data-missing-file --title T --data "$work/data/bad.json" --out "$work/x.txt"
+
 # --- Maven: the license a POM names, and the full text once ------------------
 cat >"$work/maven.json" <<'JSON'
 [

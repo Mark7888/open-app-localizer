@@ -2,6 +2,7 @@ import { Alert, Box, Button, Card, Center, CloseButton, Code, Container, HStack,
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type ProjectInfo, type RepoState } from "../api";
+import { Editor } from "../components/editor/Editor";
 import { ClonePath } from "../components/repo/ClonePath";
 import { ConflictDialog } from "../components/repo/ConflictDialog";
 import { RelocateProjectDialog, RemoveProjectDialog } from "../components/repo/ProjectDialogs";
@@ -113,7 +114,7 @@ function BrokenProject({ project }: { project: ProjectInfo }) {
   );
 }
 
-/** The body of a ready repository: setup, an unreadable config, or the selected project. */
+/** The body of a ready repository: setup, an unreadable config, or the selected project's editor. */
 function RepoBody({ state }: { state: RepoState }) {
   const { t } = useTranslation();
   const setState = useRepoStore((s) => s.setState);
@@ -121,69 +122,66 @@ function RepoBody({ state }: { state: RepoState }) {
 
   if (config.status === "unreadable") {
     return (
-      <Stack gap="4">
-        <Alert.Root status="error">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t("repo.config.unreadableTitle")}</Alert.Title>
-            <Alert.Description>
-              <Stack gap="2">
-                <Code display="block" whiteSpace="pre-wrap" p="2" fontSize="xs">
-                  {config.error}
-                </Code>
-                <Text>{t("repo.config.unreadableBody")}</Text>
-              </Stack>
-            </Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-        <ClonePath path={state.clonePath} />
-      </Stack>
+      <Container maxW="4xl" py="6">
+        <Stack gap="4">
+          <Alert.Root status="error">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>{t("repo.config.unreadableTitle")}</Alert.Title>
+              <Alert.Description>
+                <Stack gap="2">
+                  <Code display="block" whiteSpace="pre-wrap" p="2" fontSize="xs">
+                    {config.error}
+                  </Code>
+                  <Text>{t("repo.config.unreadableBody")}</Text>
+                </Stack>
+              </Alert.Description>
+            </Alert.Content>
+          </Alert.Root>
+          <ClonePath path={state.clonePath} />
+        </Stack>
+      </Container>
     );
   }
   if (config.status === "missing" || config.projects.length === 0) {
-    return <ProjectSetup mode="setup" onDone={setState} />;
+    return (
+      <Container maxW="4xl" py="6">
+        <ProjectSetup mode="setup" onDone={setState} />
+      </Container>
+    );
   }
   const selected = config.projects.find((p) => p.id === state.projectId) ?? config.projects[0];
   if (!selected) return null;
+  const problems = config.problems.length > 0 && (
+    <Alert.Root status="error" rounded={selected.broken ? undefined : "0"}>
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Title>{t("repo.config.problemsTitle")}</Alert.Title>
+        <Alert.Description>
+          <Stack as="ul" gap="1" pl="4" listStyleType="disc">
+            {config.problems.map((p) => (
+              <li key={`${p.projectId}:${p.message}`}>{p.message}</li>
+            ))}
+          </Stack>
+        </Alert.Description>
+      </Alert.Content>
+    </Alert.Root>
+  );
+  if (selected.broken) {
+    return (
+      <Container maxW="4xl" py="6">
+        <Stack gap="4">
+          {problems}
+          <BrokenProject project={selected} />
+        </Stack>
+      </Container>
+    );
+  }
   return (
-    <Stack gap="4">
-      {config.problems.length > 0 && (
-        <Alert.Root status="error">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{t("repo.config.problemsTitle")}</Alert.Title>
-            <Alert.Description>
-              <Stack as="ul" gap="1" pl="4" listStyleType="disc">
-                {config.problems.map((p) => (
-                  <li key={`${p.projectId}:${p.message}`}>{p.message}</li>
-                ))}
-              </Stack>
-            </Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-      )}
-      {selected.broken ? (
-        <BrokenProject project={selected} />
-      ) : (
-        <Card.Root>
-          <Card.Body>
-            <Stack gap="2">
-              <Heading size="md" as="h2">
-                {t("repo.ready.title", { project: selected.name })}
-              </Heading>
-              <Text>
-                {t("repo.ready.body", {
-                  primary: `${selected.primaryName} (${selected.primary})`,
-                  path: selected.path,
-                  layout: t(`repo.layout.${selected.layout}`),
-                })}
-              </Text>
-              <Text color="fg.muted">{t("repo.ready.editorSoon")}</Text>
-            </Stack>
-          </Card.Body>
-        </Card.Root>
-      )}
-    </Stack>
+    <>
+      {problems}
+      <Editor projectId={selected.id} />
+    </>
   );
 }
 
@@ -208,7 +206,7 @@ export function RepoScreen({ owner, repo }: { owner: string; repo: string }) {
 
   const ready = state?.phase === "ready";
   return (
-    <Box minH="100vh" display="flex" flexDirection="column">
+    <Box h="100vh" display="flex" flexDirection="column">
       <RepoTopBar owner={owner} repo={repo} settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen(!settingsOpen)} />
       {(error || pushRejected || (ready && state.statusError)) && (
         <Stack gap="2" px="4" pt="3">
@@ -235,12 +233,18 @@ export function RepoScreen({ owner, repo }: { owner: string; repo: string }) {
           )}
         </Stack>
       )}
-      {!ready && <Opening state={state} repo={`${owner}/${repo}`} />}
-      {ready && settingsOpen && <RepoSettings state={state} />}
+      {!ready && (
+        <Box flex="1" minH="0" overflowY="auto">
+          <Opening state={state} repo={`${owner}/${repo}`} />
+        </Box>
+      )}
+      {ready && settingsOpen && (
+        <Box flex="1" minH="0" overflowY="auto">
+          <RepoSettings state={state} />
+        </Box>
+      )}
       {ready && !settingsOpen && (
-        <Container maxW="4xl" py="6">
-          <RepoBody state={state} />
-        </Container>
+        <RepoBody state={state} />
       )}
       <ConflictDialog />
     </Box>

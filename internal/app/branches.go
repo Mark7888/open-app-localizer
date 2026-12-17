@@ -45,7 +45,7 @@ type SwitchResult struct {
 // the confirmation dialog. Unpushed commits stay on their branch.
 func (s *Session) SwitchBranch(name string, discard bool) (SwitchResult, error) {
 	res := SwitchResult{Changes: []gitx.Change{}}
-	err := s.withRepo(func(rs *repoSession) error {
+	err := s.withTree(func(rs *repoSession) error {
 		changes, err := rs.repo.LocalChanges(rs.ctx)
 		if err != nil {
 			return wrap("list the local changes", err)
@@ -103,7 +103,7 @@ type PullResult struct {
 // Pull runs `git pull --rebase --autostash` (SPEC §7.4).
 func (s *Session) Pull() (PullResult, error) {
 	var res PullResult
-	err := s.withRepo(func(rs *repoSession) error {
+	err := s.withTree(func(rs *repoSession) error {
 		err := rs.repo.Pull(rs.ctx)
 		if errors.Is(err, gitx.ErrConflict) {
 			s.d.Logger.Info("pull stopped by a conflict and was undone", "repo", rs.owner+"/"+rs.name)
@@ -133,7 +133,7 @@ func (s *Session) ForcePullLoss() (gitx.Loss, error) {
 // `clean -fd`). The frontend confirms with ForcePullLoss first.
 func (s *Session) ForcePull() (RepoState, error) {
 	var st RepoState
-	err := s.withRepo(func(rs *repoSession) error {
+	err := s.withTree(func(rs *repoSession) error {
 		s.d.Logger.Info("force pull", "repo", rs.owner+"/"+rs.name)
 		if err := rs.repo.ForcePull(rs.ctx); err != nil {
 			return wrap("force pull", err)

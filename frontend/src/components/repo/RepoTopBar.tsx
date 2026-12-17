@@ -2,6 +2,7 @@ import { Button, HStack, Heading, IconButton, NativeSelect, Spacer, Spinner, Tex
 import { ArrowDown, ArrowLeft, ArrowUp, CloudUpload, RefreshCw, Settings, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useIsMac } from "../../platform";
 import { useAppStore } from "../../stores/appStore";
 import { useRepoStore } from "../../stores/repoStore";
 import { relativeTime } from "../../time";
@@ -17,12 +18,6 @@ function useNow(): number {
     return () => window.clearInterval(id);
   }, []);
   return now;
-}
-
-/** Whether shortcuts use ⌘ (macOS) or Ctrl (SPEC §16). */
-function useIsMac(): boolean {
-  const os = useAppStore((s) => s.info?.os);
-  return os === "darwin";
 }
 
 /** Last fetch time, spinner, failure warning and Fetch now (SPEC §7.1). */

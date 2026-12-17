@@ -9,7 +9,7 @@
 //
 //   node scripts/notices/notices.mjs --title TITLE --intro TEXT --out FILE
 //        [--go DIR=PKG[,PKG...]] [--goos OS[,OS...]] [--go-optional]
-//        [--npm DIR]... [--maven FILE]
+//        [--npm DIR]... [--maven FILE] [--data FILE]...
 //
 // --go       a Go module directory and the packages to list (e.g.
 //            server=./cmd/tpp). Every module the packages compile in is
@@ -25,6 +25,11 @@
 //            [{"coordinates": "g:a:v", "licenses": [{"name", "url"}]}].
 //            POMs carry a license's name, not its text, so the full text of
 //            each license named there is appended once (scripts/notices/licenses).
+//
+// --data     a JSON file describing data the build embeds that comes with a
+//            license of its own (such as CLDR tables):
+//            [{"name", "version", "source", "license", "file"}], where file is
+//            the license text, relative to the JSON file.
 //
 // Nothing but the Node standard library is used, so it runs wherever a build
 // already has Node, such as the frontend build.
@@ -46,7 +51,7 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  const opts = { go: [], goos: [], goOptional: false, npm: [], maven: null, title: "", intro: "", out: "" };
+  const opts = { go: [], goos: [], goOptional: false, npm: [], maven: null, data: [], title: "", intro: "", out: "" };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const value = () => {
@@ -71,6 +76,9 @@ function parseArgs(argv) {
         break;
       case "--maven":
         opts.maven = resolve(value());
+        break;
+      case "--data":
+        opts.data.push(resolve(value()));
         break;
       case "--title":
         opts.title = value();
@@ -281,6 +289,25 @@ function mavenComponents(file) {
   return { components, appendix };
 }
 
+// dataComponents reads a --data file: embedded data and its license text.
+function dataComponents(file) {
+  if (!existsSync(file)) fail(`${file} does not exist`);
+  const entries = JSON.parse(readFileSync(file, "utf8"));
+  if (!Array.isArray(entries)) fail(`${file} is not a JSON list`);
+  return entries.map((e) => {
+    if (!e.name || !e.license || !e.file) fail(`${file}: every entry needs name, license and file`);
+    const text = join(dirname(file), e.file);
+    if (!existsSync(text)) fail(`${file}: license file ${e.file} does not exist`);
+    return {
+      name: e.name,
+      version: e.version ?? "",
+      source: e.source ?? "",
+      license: e.license,
+      files: [{ name: basename(text), text: readFileSync(text, "utf8").replace(/\r\n/g, "\n").trimEnd() }],
+    };
+  });
+}
+
 function render(opts, groups) {
   const out = [];
   out.push(opts.title, "=".repeat(opts.title.length), "");
@@ -315,6 +342,8 @@ if (go.length > 0) groups.push({ heading: "Go modules", components: go });
 for (const dir of opts.npm) {
   groups.push({ heading: `npm packages (${basename(dir)})`, components: npmComponents(dir) });
 }
+const data = opts.data.flatMap(dataComponents);
+if (data.length > 0) groups.push({ heading: "Data", components: data });
 if (opts.maven) {
   const { components, appendix } = mavenComponents(opts.maven);
   groups.push({ heading: "Android libraries", components });

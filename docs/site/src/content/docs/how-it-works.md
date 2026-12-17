@@ -4,9 +4,9 @@ description: Snapshots, the primary language and the four review steps.
 ---
 
 This page describes the workflow Open App Localizer is built around. The
-current version clones repositories, sets up projects and handles branches,
-pulling and pushing; snapshots, the review steps and translating arrive over
-the next versions.
+current version clones repositories, sets up projects, handles branches,
+pulling and pushing, and has the editor with snapshots, approve and revert;
+the review steps, AI translation and Apply arrive over the next versions.
 
 ## The primary language
 
@@ -24,7 +24,9 @@ keys and renamed keys.
 
 Because the snapshots live in the repository, everyone who works on it sees
 the same state, and the history of your translations is in git like
-everything else.
+everything else. See [Snapshot files](/open-app-localizer/reference/snapshot-files/)
+for what is in them, and [The editor](/open-app-localizer/guides/the-editor/)
+for approving and reverting changes.
 
 ## The review steps
 
