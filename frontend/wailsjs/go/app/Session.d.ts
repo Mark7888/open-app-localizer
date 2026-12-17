@@ -50,6 +50,8 @@ export function Suggestions():Promise<Array<project.Folder>>;
 
 export function SwitchBranch(arg1:string,arg2:boolean):Promise<app.SwitchResult>;
 
+export function UnfinishedProjects():Promise<Array<string>>;
+
 export function Unpushed():Promise<Array<gitx.Commit>>;
 
 export function UpdateProject(arg1:string,arg2:project.Input):Promise<app.RepoState>;

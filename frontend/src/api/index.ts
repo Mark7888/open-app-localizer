@@ -7,7 +7,8 @@ import * as SessionBinding from "../../wailsjs/go/app/Session";
 import * as SettingsBinding from "../../wailsjs/go/app/Settings";
 import * as SystemBinding from "../../wailsjs/go/app/System";
 import * as UpdatesBinding from "../../wailsjs/go/app/Updates";
-import type { app, config, editor, github, gitx, i18n, project, tools, update, validate } from "../../wailsjs/go/models";
+import { config } from "../../wailsjs/go/models";
+import type { app, editor, github, gitx, i18n, project, resolve, tools, update, validate } from "../../wailsjs/go/models";
 import { ClipboardSetText, EventsOn } from "../../wailsjs/runtime/runtime";
 
 export type BuildInfo = app.BuildInfo;
@@ -55,6 +56,35 @@ export type FileInfo = editor.FileInfo;
 export type Problem = validate.Problem;
 export type KnownLanguage = i18n.KnownLanguage;
 export type UIState = config.UIState;
+
+export type ResolveState = resolve.State;
+export type StepInfo = resolve.StepInfo;
+export type RenameRow = resolve.Rename;
+export type RenameCandidate = resolve.Candidate;
+export type ResolveToken = resolve.Token;
+export type ApplyInfo = app.ApplyInfo;
+export type ApplyResult = app.ApplyResult;
+export type UndoResult = app.UndoResult;
+/** A token of the project in every language (config.TokenRef). */
+export interface TokenRef {
+  ns: string;
+  path: string;
+  lang?: string;
+}
+/** A removed primary key and the added key it may have become (config.RenamePair). */
+export interface RenamePair {
+  from: TokenRef;
+  to: TokenRef;
+}
+/** How a token is translated in step 4 (SPEC §12.5). */
+export type Mode = "manual" | "automatic";
+/** The mode chosen for one primary token in one language (app.ModeChoice). */
+export interface ModeChoice {
+  ns: string;
+  path: string;
+  lang: string;
+  mode: Mode;
+}
 /** A token's state against its snapshot (SPEC §10.2). */
 export type TokenState = "unchanged" | "added" | "changed" | "deleted" | "missing";
 
@@ -136,6 +166,7 @@ export const api = {
     relocateProject: (id: string, path: string) => call(() => SessionBinding.RelocateProject(id, path)),
     removeProject: (id: string, deleteSnapshots: boolean) => call(() => SessionBinding.RemoveProject(id, deleteSnapshots)),
     projectLanguages: (id: string) => call(() => SessionBinding.ProjectLanguages(id)),
+    unfinishedProjects: () => call(() => SessionBinding.UnfinishedProjects()),
     /** Calls fn with the open repository's state whenever it changes; returns an unsubscribe function. */
     onChange: (fn: (s: RepoState) => void) => EventsOn(EVENT_REPO_CHANGED, (s: RepoState) => fn(s)),
   },
@@ -152,6 +183,19 @@ export const api = {
     removeLanguage: (code: string) => call(() => EditorBinding.RemoveLanguage(code)),
     useLiteralDots: () => call(() => EditorBinding.UseLiteralDots()),
     saveUI: (ui: UIState) => call(() => EditorBinding.SaveUI(ui)),
+    undo: (lang: string, ns: string) => call(() => EditorBinding.Undo(lang, ns)),
+    redo: (lang: string, ns: string) => call(() => EditorBinding.Redo(lang, ns)),
+    approveAll: (lang: string) => call(() => EditorBinding.ApproveAll(lang)),
+    revertAll: (lang: string) => call(() => EditorBinding.RevertAll(lang)),
+    deleteKey: (lang: string, ns: string, path: string) => call(() => EditorBinding.DeleteKey(lang, ns, path)),
+    confirmRenames: (pairs: RenamePair[]) => call(() => EditorBinding.ConfirmRenames(pairs.map((p) => config.RenamePair.createFrom(p)))),
+    declineRenames: (pairs: RenamePair[]) => call(() => EditorBinding.DeclineRenames(pairs.map((p) => config.RenamePair.createFrom(p)))),
+    acceptDeletions: (refs: TokenRef[]) => call(() => EditorBinding.AcceptDeletions(refs.map((r) => config.TokenRef.createFrom(r)))),
+    restoreDeletion: (ns: string, path: string) => call(() => EditorBinding.RestoreDeletion(ns, path)),
+    startTranslations: (choices: ModeChoice[]) => call(() => EditorBinding.StartTranslations(choices)),
+    addMissingKeys: () => call(() => EditorBinding.AddMissingKeys()),
+    applyInfo: () => call(() => EditorBinding.ApplyInfo()),
+    apply: (message: string) => call(() => EditorBinding.Apply(message)),
     /** Calls fn when the selected project's files change; returns an unsubscribe function. */
     onChange: (fn: (c: EditorChange) => void) => EventsOn(EVENT_EDITOR_CHANGED, (c: EditorChange) => fn(c)),
   },

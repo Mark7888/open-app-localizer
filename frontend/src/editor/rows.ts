@@ -113,3 +113,30 @@ export function rowId(ns: string, path: string): string {
 export function oneLine(s: string): string {
   return s.replace(/\r?\n/g, "↵");
 }
+
+/** Whether F8 stops at a row: a change, a missing value or a problem on the edited side (SPEC §16). */
+export function isStop(row: Row, side: Side): boolean {
+  if (row.kind !== "token") return false;
+  return isChange(cellOf(row, side)) || isMissing(row, side) || (problemsOf(row, side)?.length ?? 0) > 0;
+}
+
+/**
+ * The next (dir 1) or previous (dir -1) row F8 stops at after the row with
+ * id from, wrapping around; "" when there is none.
+ */
+export function nextStop(rows: Row[], from: string, dir: 1 | -1, side: Side): string {
+  const n = rows.length;
+  if (n === 0) return "";
+  const start = rows.findIndex((r) => r.id === from);
+  for (let k = 1; k <= n; k++) {
+    const i = start < 0 ? (dir === 1 ? k - 1 : n - k) : (((start + dir * k) % n) + n) % n;
+    const r = rows[i];
+    if (r && isStop(r, side)) return r.id;
+  }
+  return "";
+}
+
+/** Whether a translation's token is a key the primary does not have, added since the snapshot: it can only be deleted (SPEC §12.2). */
+export function isUnknownKey(row: Row): boolean {
+  return row.kind === "token" && !row.left && row.right?.state === "added";
+}

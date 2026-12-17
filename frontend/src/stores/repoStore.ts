@@ -16,6 +16,8 @@ interface RepoStoreState {
   conflict: string | null;
   /** A push the remote rejected: the bar says to pull first (SPEC §17.4). */
   pushRejected: boolean;
+  /** Projects with unfinished work, shown before a pull (SPEC §7.4); null when no warning is open. */
+  pullWarning: string[] | null;
 
   open: (owner: string, name: string) => Promise<void>;
   retry: () => Promise<void>;
@@ -26,7 +28,10 @@ interface RepoStoreState {
   /** Takes a state returned by a call made elsewhere (dialogs, setup). */
   setState: (s: RepoState) => void;
   fetchNow: () => Promise<void>;
+  /** Pulls, after warning when any project has unfinished work (SPEC §7.4). */
+  requestPull: () => Promise<void>;
   pull: () => Promise<void>;
+  cancelPull: () => void;
   forcePull: () => Promise<boolean>;
   push: () => Promise<void>;
   selectProject: (id: string) => Promise<void>;
@@ -60,10 +65,11 @@ export const useRepoStore = create<RepoStoreState>((set, get) => {
     error: "",
     conflict: null,
     pushRejected: false,
+    pullWarning: null,
 
     open: async (owner, name) => {
       const target = key(owner, name);
-      set({ state: null, target, busy: "", error: "", conflict: null, pushRejected: false });
+      set({ state: null, target, busy: "", error: "", conflict: null, pushRejected: false, pullWarning: null });
       try {
         const s = await api.session.open(owner, name);
         if (get().target === target) set({ state: s });
@@ -88,7 +94,7 @@ export const useRepoStore = create<RepoStoreState>((set, get) => {
     },
 
     close: async () => {
-      set({ state: null, target: "", busy: "", error: "", conflict: null, pushRejected: false });
+      set({ state: null, target: "", busy: "", error: "", conflict: null, pushRejected: false, pullWarning: null });
       await api.session.close();
     },
 
@@ -103,7 +109,22 @@ export const useRepoStore = create<RepoStoreState>((set, get) => {
       if (s) set({ state: s, pushRejected: false });
     },
 
+    requestPull: async () => {
+      if (get().busy) return;
+      let names: string[] = [];
+      try {
+        names = await api.session.unfinishedProjects();
+      } catch {
+        // Not knowing is no reason to block the pull; it only skips the warning.
+      }
+      if (names.length > 0) set({ pullWarning: names });
+      else await get().pull();
+    },
+
+    cancelPull: () => set({ pullWarning: null }),
+
     pull: async () => {
+      set({ pullWarning: null });
       const r = await run("pull", () => api.session.pull());
       if (!r) return;
       set({ state: r.state, conflict: r.conflict ? r.message : null, pushRejected: false });

@@ -1,5 +1,5 @@
-import { Button, HStack, Input, InputGroup, Text } from "@chakra-ui/react";
-import { Search, WrapText } from "lucide-react";
+import { Button, HStack, IconButton, Input, InputGroup, Text } from "@chakra-ui/react";
+import { Redo2, Search, Undo, WrapText } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FILTERS } from "../../editor/rows";
@@ -15,6 +15,8 @@ export function EditorToolbar() {
   const setSearch = useEditorStore((s) => s.setSearch);
   const filters = useEditorStore((s) => s.filters);
   const toggleFilter = useEditorStore((s) => s.toggleFilter);
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
   const singleLine = useAppStore((s) => s.settings?.singleLineCells ?? false);
   const saveSettings = useAppStore((s) => s.saveSettings);
   const input = useRef<HTMLInputElement | null>(null);
@@ -34,6 +36,20 @@ export function EditorToolbar() {
 
   return (
     <HStack px="3" py="1.5" gap="3" borderBottomWidth="1px" wrap="wrap">
+      <HStack gap="0.5">
+        <IconButton size="xs" variant="ghost" aria-label={t("editor.undo")} title={t("editor.undoTitle", { shortcut: shortcut(mac, "Z") })} onClick={() => void undo()}>
+          <Undo size={14} />
+        </IconButton>
+        <IconButton
+          size="xs"
+          variant="ghost"
+          aria-label={t("editor.redo")}
+          title={t("editor.redoTitle", { shortcut: mac ? "⇧⌘Z" : "Ctrl+Shift+Z" })}
+          onClick={() => void redo()}
+        >
+          <Redo2 size={14} />
+        </IconButton>
+      </HStack>
       <InputGroup startElement={<Search size={14} />} maxW="320px" flex="1">
         <Input
           ref={input}

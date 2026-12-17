@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { api, errorMessage, type EditorOverview, type EditorView, type Problem, type UIState } from "../api";
-import { ancestors, rowId, type Filter } from "../editor/rows";
+import { api, errorMessage, type ApplyResult, type EditorOverview, type EditorView, type ModeChoice, type Problem, type RenamePair, type TokenRef, type UIState } from "../api";
+import { ancestors, nextStop, rowId, type Filter } from "../editor/rows";
 
 /** How long the UI state waits before it is saved, so a burst of clicks is one write. */
 export const SAVE_UI_DELAY = 500;
@@ -47,6 +47,27 @@ interface EditorState {
   dismissCollision: () => void;
   clearError: () => void;
   reset: () => void;
+
+  /** Undoes the newest change of the active file: the selected row's file, or the language's files (SPEC §15). */
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  approveAll: (lang: string) => Promise<void>;
+  revertAll: (lang: string) => Promise<void>;
+  deleteKey: (lang: string, ns: string, path: string) => Promise<void>;
+  confirmRenames: (pairs: RenamePair[]) => Promise<void>;
+  declineRenames: (pairs: RenamePair[]) => Promise<void>;
+  acceptDeletions: (refs: TokenRef[]) => Promise<void>;
+  restoreDeletion: (ns: string, path: string) => Promise<void>;
+  startTranslations: (choices: ModeChoice[]) => Promise<void>;
+  addMissingKeys: () => Promise<void>;
+  /** Takes the outcome of Apply. */
+  applied: (r: ApplyResult) => Promise<void>;
+  /** Selects the next (1) or previous (-1) change or problem, F8 / Shift+F8 (SPEC §16). */
+  step: (dir: 1 | -1) => void;
+  /** Opens the next (1) or previous (-1) language in the file list. */
+  stepLanguage: (dir: 1 | -1) => Promise<void>;
+  /** Shows only one filter, e.g. the missing values to fill in (SPEC §12.5). */
+  showOnly: (f: Filter) => void;
 }
 
 const initial = {
@@ -108,6 +129,25 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({ error: errorMessage(e) });
       return false;
     }
+  }
+
+  /** Runs an operation that returns the new overview. */
+  const op = (fn: () => Promise<EditorOverview>) =>
+    run(async () => after(await fn())).then(() => undefined);
+
+  /** The file the undo keys act on: the selected row's namespace, or every file of the language. */
+  function activeNS(): string {
+    const s = get();
+    return s.view?.rows.find((r) => r.id === s.selected)?.ns ?? "";
+  }
+
+  /** Selects a row, opening its collapsed ancestors and scrolling to it. */
+  function reveal(id: string) {
+    const view = get().view;
+    if (!view) return;
+    const collapsed = new Set(get().collapsed);
+    for (const a of ancestors(view.rows, id)) collapsed.delete(a);
+    set({ collapsed, selected: id, scrollTo: id });
   }
 
   return {
@@ -217,6 +257,59 @@ export const useEditorStore = create<EditorState>((set, get) => {
       for (const a of ancestors(view.rows, target.id)) collapsed.delete(a);
       // Filters and the search could hide the row: clear them so the jump lands.
       set({ collapsed, filters: [], search: "", selected: target.id, scrollTo: target.id });
+      saveUI();
+    },
+
+    undo: async () => {
+      const { lang } = get();
+      if (!lang) return;
+      await run(async () => {
+        const r = await api.editor.undo(lang, activeNS());
+        if (r.done) await after(r.overview);
+      });
+    },
+    redo: async () => {
+      const { lang } = get();
+      if (!lang) return;
+      await run(async () => {
+        const r = await api.editor.redo(lang, activeNS());
+        if (r.done) await after(r.overview);
+      });
+    },
+    approveAll: (lang) => op(() => api.editor.approveAll(lang)),
+    revertAll: (lang) => op(() => api.editor.revertAll(lang)),
+    deleteKey: (lang, ns, path) => op(() => api.editor.deleteKey(lang, ns, path)),
+    confirmRenames: (pairs) => op(() => api.editor.confirmRenames(pairs)),
+    declineRenames: (pairs) => op(() => api.editor.declineRenames(pairs)),
+    acceptDeletions: (refs) => op(() => api.editor.acceptDeletions(refs)),
+    restoreDeletion: (ns, path) => op(() => api.editor.restoreDeletion(ns, path)),
+    startTranslations: (choices) => op(() => api.editor.startTranslations(choices)),
+    addMissingKeys: () => op(() => api.editor.addMissingKeys()),
+    applied: async (r) => {
+      await run(async () => after(r.overview));
+    },
+
+    step: (dir) => {
+      const { view, selected } = get();
+      if (!view) return;
+      const side = view.lang === view.primary ? "left" : "right";
+      const id = nextStop(view.rows, selected, dir, side);
+      if (!id) return;
+      // The search and filters could hide the row, as with a problem jump.
+      set({ search: "", filters: [] });
+      reveal(id);
+    },
+
+    stepLanguage: async (dir) => {
+      const langs = get().overview?.languages ?? [];
+      if (langs.length === 0) return;
+      const i = langs.findIndex((l) => l.code === get().lang);
+      const next = langs[(((i + dir) % langs.length) + langs.length) % langs.length];
+      if (next) await get().selectLanguage(next.code);
+    },
+
+    showOnly: (f) => {
+      set({ filters: [f], search: "" });
       saveUI();
     },
 

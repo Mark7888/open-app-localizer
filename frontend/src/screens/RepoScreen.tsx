@@ -7,6 +7,7 @@ import { ClonePath } from "../components/repo/ClonePath";
 import { ConflictDialog } from "../components/repo/ConflictDialog";
 import { RelocateProjectDialog, RemoveProjectDialog } from "../components/repo/ProjectDialogs";
 import { ProjectSetup } from "../components/repo/ProjectSetup";
+import { PullWarning } from "../components/repo/PullWarning";
 import { RepoSettings } from "../components/repo/RepoSettings";
 import { RepoTopBar } from "../components/repo/RepoTopBar";
 import { useAppStore } from "../stores/appStore";
@@ -247,6 +248,7 @@ export function RepoScreen({ owner, repo }: { owner: string; repo: string }) {
         <RepoBody state={state} />
       )}
       <ConflictDialog />
+      <PullWarning />
     </Box>
   );
 }

@@ -423,6 +423,122 @@
       "question": "Does this project set keySeparator: false in its i18next options?",
       "yes": "Yes, use literal dots",
       "no": "No"
+    },
+    "deleteKey": "Delete",
+    "deleteKeyTitle": "Delete this key: the primary language does not have it",
+    "undo": "Undo",
+    "redo": "Redo",
+    "undoTitle": "Undo the last change in this file ({{shortcut}})",
+    "redoTitle": "Redo ({{shortcut}})"
+  },
+  "resolve": {
+    "label": "Resolve steps",
+    "steps": {
+      "1": "Language changes",
+      "2": "Renames",
+      "3": "Deletions",
+      "4": "Translations"
+    },
+    "apply": "Apply",
+    "push": "Push",
+    "nothingToDo": "nothing to do",
+    "count": "{{count}} to do",
+    "applyTitle": "Commit the project's translations",
+    "applyBlocked": "Finish every step first: Apply commits only finished work.",
+    "step1": {
+      "intro": "Translations changed outside the primary language. Review each language: approve the changes you want to keep, revert the rest.",
+      "language_one": "{{name}}: {{count}} change",
+      "language_other": "{{name}}: {{count}} changes",
+      "approveAll": "Approve all",
+      "revertAll": "Revert all",
+      "forLanguage": "for {{name}}",
+      "unknownHint": "Keys the primary language does not have can only be deleted."
+    },
+    "step2": {
+      "intro": "Keys were removed from the primary language and others were added with the same or a similar value. Confirm the renames: the translations move to the new keys.",
+      "removed": "Removed key",
+      "newKey": "New key",
+      "notRename": "Not a rename",
+      "confirm": "Confirm",
+      "decline": "Decline",
+      "confirmAll": "Confirm all suggestions",
+      "exact": "same value",
+      "changed": "rename + change",
+      "changedTitle": "The value changed too: the translations are kept, and are translated again in step 4 with the old value shown as the previous value.",
+      "moved": "moved from {{from}} → {{to}}",
+      "root": "the root"
+    },
+    "step3": {
+      "intro": "These keys were deleted from the primary language. Accept removes them from every language; Restore puts them back.",
+      "accept": "Accept",
+      "acceptAll": "Accept all",
+      "restore": "Restore"
+    },
+    "step4": {
+      "intro": "These keys were added or changed in the primary language. Choose how to translate each one. Choosing a mode approves the primary value and marks the translations missing.",
+      "key": "Key",
+      "manual": "Manual",
+      "automatic": "Automatic (AI)",
+      "automaticSoon": "Automatic translation with AI is not available yet.",
+      "allManual": "All manual",
+      "allAutomatic": "All automatic",
+      "start": "Start translating",
+      "missing_one": "{{count}} value is missing.",
+      "missing_other": "{{count}} values are missing.",
+      "showMissing": "Show missing",
+      "addMissing": "Add missing keys",
+      "addMissingTitle": "Add every key the translations lack, as missing, so it can be filled in",
+      "toApprove_one": "{{count}} filled-in translation waits for approval.",
+      "toApprove_other": "{{count}} filled-in translations wait for approval.",
+      "problems_one": "{{count}} problem blocks Apply.",
+      "problems_other": "{{count}} problems block Apply.",
+      "showProblems": "Show problems",
+      "fill": "Fill in the missing values in the editor, then approve them."
+    },
+    "done": "Everything is approved. Apply commits the project's files."
+  },
+  "commit": {
+    "title": "Apply and commit",
+    "message": "Commit message",
+    "files": "Files in the commit",
+    "author": "Author",
+    "noFiles": "There is nothing to commit.",
+    "unfinished": "The project has unfinished work, so it cannot be applied.",
+    "only": "Only the project's folder and .openapplocalizer.json are committed. Anything else you staged stays staged.",
+    "commit": "Commit",
+    "loading": "Preparing the commit…",
+    "kind": {
+      "modified": "modified",
+      "added": "added",
+      "deleted": "deleted",
+      "renamed": "renamed",
+      "untracked": "new",
+      "conflicted": "conflicted"
     }
+  },
+  "pullWarning": {
+    "title": "Unfinished changes",
+    "body": "You have unfinished changes. It is safer to finish and apply them first. Pull anyway?",
+    "projects": "Projects with unfinished work: {{names}}",
+    "confirm": "Pull anyway"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts",
+    "undo": "Undo",
+    "redo": "Redo",
+    "search": "Search keys and values",
+    "next": "Next change or problem",
+    "previous": "Previous change or problem",
+    "approve": "Approve the selected token",
+    "revert": "Revert the selected token",
+    "commitEdit": "Save the cell being edited",
+    "cancelEdit": "Cancel the edit",
+    "newLine": "New line in a cell",
+    "problems": "Show or hide the problems panel",
+    "fetch": "Fetch now",
+    "settings": "Settings",
+    "nextLanguage": "Next language",
+    "previousLanguage": "Previous language"
   }
 }

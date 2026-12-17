@@ -87,7 +87,8 @@ describe("the top bar", () => {
     api.session.open.mockResolvedValue(repoState({ remote: { branch: "new", upstream: "", hasUpstream: false, ahead: 1, behind: 0 }, branch: "new" }));
     await renderRepo();
     expect(await screen.findByText("Not published")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Push" }));
+    // The top bar and the stepper both offer Push; the top bar comes first.
+    await userEvent.click(screen.getAllByRole("button", { name: "Push" })[0]!);
     expect(api.session.push).toHaveBeenCalled();
   });
 
