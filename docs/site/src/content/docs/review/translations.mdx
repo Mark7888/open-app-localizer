@@ -14,15 +14,29 @@ and every missing value.
 
 New and changed keys are listed in a grid, one row per key and one column
 per language. For each cell choose **Manual** or **Automatic (AI)**. **All
-manual** sets every cell, and the list at the top of a column sets that
-language.
+manual** and **All automatic** set every cell, and the list at the top of a
+column sets that language.
 
 **Start translating** approves the primary language's values and marks the
 translations of those keys as missing, every plural form a language needs.
+Manual cells are ready to fill in at once; automatic cells start an AI run.
 
-<Aside type="caution">
-  Automatic translation with AI arrives in a later version. Until then, only
-  **Manual** can be chosen.
+## Automatic translation
+
+**Automatic (AI)** needs an [OpenRouter API key](/open-app-localizer/guides/ai/#set-it-up).
+Without one it cannot be chosen.
+
+When some cells are automatic, **Start translating** first shows the
+[estimated cost](/open-app-localizer/guides/ai/#costs). **Start** approves
+those keys, marks their translations missing and runs the
+[translate → review loop](/open-app-localizer/guides/ai/#how-a-translation-is-made)
+for them; **Cancel** leaves them in the grid. The translations are written
+to your files batch by batch, each with an AI badge showing the reviewer's
+verdict, and **need your approval** like values you typed.
+
+<Aside>
+  **Translate missing with AI**, next to **Show missing**, fills in every
+  missing value of the open language the same way.
 </Aside>
 
 ## Filling in
@@ -36,8 +50,9 @@ The step bar then shows what is left:
 - **Add missing keys** appears when a translation lacks keys altogether:
   it adds them as missing so they can be filled in.
 - **N filled-in translations wait for approval**, with **Approve all** for
-  the open language. A value you filled in needs approval, like any other
-  change.
+  the open language. A value you or the AI filled in needs approval, like any
+  other change. Check the red **AI** badges and **Reviewer rejected**
+  problems first.
 - **N problems block Apply**, with a button that opens the problems panel.
 
 <kbd>F8</kbd> jumps from one missing or changed value to the next.

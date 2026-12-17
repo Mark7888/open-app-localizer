@@ -22,6 +22,7 @@ they remain, so an unfinished translation never reaches your repository.
 | A file name that is not a language code | warning | no | `pt_BR.json` and similar are ignored. Rename it (`pt-BR.json`) to use it. |
 | A file that does not match the project's layout | warning | no | Ignored. |
 | The project folder is missing | error | yes | The editor offers **Relocate…** and **Remove**. |
+| Reviewer rejected | warning | no | The [AI reviewer](/open-app-localizer/guides/ai/#results) still failed this value after the last round, or failed it in a review. Read its reasons in the value's AI history, then edit, approve or translate it again. It goes away when the value changes. |
 
 Click a problem to jump to its key. The counts in the panel's header and in
 the file list update as you fix them.

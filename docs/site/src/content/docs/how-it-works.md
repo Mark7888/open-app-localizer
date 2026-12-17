@@ -3,9 +3,7 @@ title: How it works
 description: Snapshots, the primary language and the four review steps.
 ---
 
-This page describes the workflow Open App Localizer is built around. The
-current version has all of it except AI translation, which arrives in the
-next version: until then, you translate by hand.
+This page describes the workflow Open App Localizer is built around.
 
 ## The primary language
 
@@ -41,7 +39,7 @@ steps:
 3. **Deletions:** accept the keys removed from the primary language, which
    are then removed from every language.
 4. **Translations:** fill in every new or changed text in each language, by
-   hand or with AI.
+   hand or with [AI](/open-app-localizer/guides/ai/).
 
 Nothing is committed while any step is unfinished. When everything is done,
 **Apply** commits the translation files and snapshots, and you push. See
