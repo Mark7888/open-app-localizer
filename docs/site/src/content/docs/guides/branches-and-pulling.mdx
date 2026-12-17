@@ -59,6 +59,12 @@ The app remembers the branch for each repository. Each branch has its own
 
 ## Pulling
 
+If a project has unfinished work in the review steps, the app warns first
+and names those projects: it is safer to finish and apply them before you
+pull. **Pull anyway** goes ahead; your work is on disk and the
+[review steps](/open-app-localizer/review/the-steps/) pick it up again after
+the pull.
+
 **Pull** runs `git pull --rebase --autostash`, whatever your own git settings
 say:
 

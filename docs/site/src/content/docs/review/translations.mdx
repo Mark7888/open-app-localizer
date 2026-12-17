@@ -1,0 +1,46 @@
+---
+title: Translations
+description: Step 4, translating new and changed text and approving it.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Step 4 covers every key that was added or changed in the primary language,
+and every missing value.
+
+## Choosing how to translate
+
+![The grid of step 4](../../../assets/screenshots/review-translations.webp)
+
+New and changed keys are listed in a grid, one row per key and one column
+per language. For each cell choose **Manual** or **Automatic (AI)**. **All
+manual** sets every cell, and the list at the top of a column sets that
+language.
+
+**Start translating** approves the primary language's values and marks the
+translations of those keys as missing, every plural form a language needs.
+
+<Aside type="caution">
+  Automatic translation with AI arrives in a later version. Until then, only
+  **Manual** can be chosen.
+</Aside>
+
+## Filling in
+
+The step bar then shows what is left:
+
+- **N values are missing**, with **Show missing**, which shows only the
+  missing values of the open language. Click a value to type its
+  translation. While you translate, the primary language's text is on the
+  left, and the previous translation, if there was one, is under the value.
+- **Add missing keys** appears when a translation lacks keys altogether:
+  it adds them as missing so they can be filled in.
+- **N filled-in translations wait for approval**, with **Approve all** for
+  the open language. A value you filled in needs approval, like any other
+  change.
+- **N problems block Apply**, with a button that opens the problems panel.
+
+<kbd>F8</kbd> jumps from one missing or changed value to the next.
+
+Step 4 is done when nothing is missing, every value is approved and no
+error is left.

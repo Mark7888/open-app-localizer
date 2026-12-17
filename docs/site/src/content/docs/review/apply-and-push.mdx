@@ -1,0 +1,47 @@
+---
+title: Apply, commit and push
+description: Committing a finished project and pushing it to GitHub.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+When every step is done, the stepper's **Apply** button is enabled. It stays
+disabled while anything is unfinished: a missing value, a value that is not
+approved, or an error. Nothing unfinished can be committed.
+
+## The commit dialog
+
+**Apply** opens the commit dialog:
+
+![The commit dialog](../../../assets/screenshots/commit-dialog.webp)
+
+- The **commit message** is written for you from what changed, for example
+  `i18n(web): add 12 keys, change 2, rename 3, delete 1; update de, fr, ja`.
+  The project name is there when the repository has more than one project.
+  You can edit the message.
+- The **files** in the commit, each marked new, modified or deleted.
+- The **author**, from your git configuration. If git does not know your
+  name and email yet, the dialog shows the commands to set them, and
+  **Commit** stays disabled until you have.
+
+**Commit** commits only the project's folder (with its `.openapplocalizer/`
+snapshots) and `.openapplocalizer.json`:
+
+```sh
+git commit --only -- <project folder> .openapplocalizer.json
+```
+
+<Aside>
+  Anything else you had staged with `git add` stays staged and is not part
+  of the commit.
+</Aside>
+
+After the commit the stepper starts again from "nothing to do", and the
+undo history is cleared.
+
+## Pushing
+
+The top bar shows how many commits are not pushed yet, with **Push**; the
+stepper ends with a **Push** button too. See
+[Branches and pulling](/open-app-localizer/guides/branches-and-pulling/#pushing)
+for what happens when GitHub has new commits.
