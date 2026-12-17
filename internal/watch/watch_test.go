@@ -8,6 +8,37 @@ import (
 	"time"
 )
 
+func TestOwnSaw(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.json")
+	o := NewOwn()
+	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o.Saw(p)
+	if !o.IsOwn(p) {
+		t.Error("a reported file whose content did not change is reported again")
+	}
+	if err := os.WriteFile(p, []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if o.IsOwn(p) {
+		t.Error("a new outside edit after a report is not reported")
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	o.Saw(p)
+	if !o.IsOwn(p) {
+		t.Error("a reported deletion is reported again")
+	}
+	o.Saw(dir)
+	if o.IsOwn(dir) {
+		t.Error("a folder is never own")
+	}
+}
+
 func TestOwn(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

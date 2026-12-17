@@ -26,7 +26,8 @@ import (
 const Debounce = 200 * time.Millisecond
 
 // Own remembers OAL's own writes by path and content hash, so the watcher
-// can tell them from outside edits (SPEC §10.7). Only the last write per
+// can tell them from outside edits (SPEC §10.7). It also remembers what the
+// watcher last reported, so the same content is not reported twice. Only the last write per
 // path is kept: an outside edit after it has other content and is
 // reported. It is safe for concurrent use.
 type Own struct {
@@ -51,6 +52,41 @@ func (o *Own) Wrote(path string, data []byte) {
 func (o *Own) Removed(path string) {
 	o.mu.Lock()
 	o.hashes[filepath.Clean(path)] = nil
+	o.mu.Unlock()
+}
+
+// Saw records path as it is now, after the watcher reported it as an
+// outside change. Windows can deliver more than one event for a single
+// write, the later ones after the debounce has already fired; without this
+// a late event for content already reported would count as a second
+// outside edit and clear undo history recorded since (SPEC §10.7, §15.4).
+// Folders and unreadable files are forgotten, so they are always reported.
+func (o *Own) Saw(path string) {
+	path = filepath.Clean(path)
+	var h []byte
+	fi, err := os.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil || fi.IsDir():
+		o.forget(path)
+		return
+	default:
+		b, err := os.ReadFile(path)
+		if err != nil {
+			o.forget(path)
+			return
+		}
+		sum := sha256.Sum256(b)
+		h = sum[:]
+	}
+	o.mu.Lock()
+	o.hashes[path] = h
+	o.mu.Unlock()
+}
+
+func (o *Own) forget(path string) {
+	o.mu.Lock()
+	delete(o.hashes, path)
 	o.mu.Unlock()
 }
 
@@ -84,8 +120,9 @@ type Options struct {
 	// OnChange receives the paths that changed, after the events have been
 	// quiet for Debounce. It is called on the watcher's goroutine.
 	OnChange func(paths []string)
-	// Own holds OAL's own writes, which are not reported. Nil reports
-	// everything.
+	// Own holds OAL's own writes, which are not reported, and what was
+	// last reported, which is not reported again while unchanged. Nil
+	// reports everything.
 	Own *Own
 	// After waits like time.After; tests drive the debounce with it. Nil
 	// means time.After.
@@ -239,7 +276,10 @@ func (w *Watcher) loop() {
 			quiet = nil
 			var changed []string
 			for p := range pending {
-				if w.opts.Own == nil || !w.opts.Own.IsOwn(p) {
+				if w.opts.Own == nil {
+					changed = append(changed, p)
+				} else if !w.opts.Own.IsOwn(p) {
+					w.opts.Own.Saw(p)
 					changed = append(changed, p)
 				}
 			}
