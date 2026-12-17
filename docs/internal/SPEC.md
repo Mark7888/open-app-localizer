@@ -999,6 +999,11 @@ keychain (§4.3).
   price/throughput/latency, deny data collection). Every request also sets
   `require_parameters`, so only providers that honour the JSON schema serve
   it.
+- **Max output tokens** left empty sends 32768, lowered to the model's own
+  output limit (`top_provider.max_completion_tokens` in the model list) when
+  that is smaller. Without a cap OpenRouter holds credits for the model's
+  whole output limit before each request, and can refuse a request with a
+  402 on a balance that easily covers it.
 - The model list (`GET /api/v1/models?supported_parameters=structured_outputs`)
   is fetched when a model picker opens or a run needs prices, and kept for an
   hour; the picker can refresh it.
@@ -1145,6 +1150,12 @@ model, running cost, and **Cancel**.
   (model not found, auth, no credits) stop the run with a visible error (§14.2).
   Model-level means HTTP 400, 401, 402, 403, 404, 413 or 422; 408, 429, 5xx
   and network errors are retried.
+- One 402 is not model-level: OpenRouter's "would exceed your available
+  credits given your current in-flight requests" (its message mentions
+  in-flight requests). The credits are only held by requests still in
+  progress, so it is retried like an API error but with a longer backoff
+  (5 s, 15 s, 30 s); if it still fails, the tokens are marked failed and the
+  run goes on.
 
 ### 14.11 AI everywhere
 

@@ -12,6 +12,16 @@ import (
 // §14.10): three retries.
 var Backoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
 
+// CreditBackoff replaces Backoff after ErrCreditsHeld: the requests holding
+// the credits need longer to settle than a network blip (SPEC §14.10).
+var CreditBackoff = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}
+
+// DefaultMaxTokens is the output cap sent when a role sets none, lowered to
+// the model's own limit. Without a cap OpenRouter holds credits for the
+// model's whole output limit before every request, which can refuse a
+// request on a balance that easily covers it (SPEC §14.2).
+const DefaultMaxTokens = 32768
+
 // ErrStopped is a run the user stopped at the spending cap.
 var ErrStopped = errors.New("the run was stopped at the spending cap")
 
@@ -89,6 +99,8 @@ type Runner struct {
 	Prices Prices
 	// Reasoning names the models that take a reasoning effort.
 	Reasoning map[string]bool
+	// MaxOutput is each model's output limit, when known.
+	MaxOutput map[string]int64
 	// Sleep waits d or until ctx ends; nil means a timer. Tests inject
 	// one that returns at once (CLAUDE.md: a clock is injected).
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -256,12 +268,23 @@ func (ru *run) cost(model string, u Usage) Usage {
 // what went wrong; a ModelError or cancellation returns at once.
 func (ru *run) call(ctx context.Context, req Request, parse func(content string) ([]string, error)) (Usage, error) {
 	req.Reasoning = ru.r.Reasoning[req.Model]
+	if req.Advanced.MaxTokens == nil {
+		n := DefaultMaxTokens
+		if m := ru.r.MaxOutput[req.Model]; m > 0 && m < int64(n) {
+			n = int(m)
+		}
+		req.Advanced.MaxTokens = &n
+	}
 	var total Usage
 	total.CostKnown = true
 	var last error
 	for attempt := 0; attempt <= len(Backoff); attempt++ {
 		if attempt > 0 {
-			if err := ru.r.Sleep(ctx, Backoff[attempt-1]); err != nil {
+			wait := Backoff[attempt-1]
+			if errors.Is(last, ErrCreditsHeld) {
+				wait = CreditBackoff[attempt-1]
+			}
+			if err := ru.r.Sleep(ctx, wait); err != nil {
 				return total, err
 			}
 		}

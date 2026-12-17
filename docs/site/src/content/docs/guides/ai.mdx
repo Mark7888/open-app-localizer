@@ -54,7 +54,7 @@ defaults.
 | Option | What it does |
 |---|---|
 | Temperature | Lower is more literal and repeatable, higher more varied (0–2). |
-| Max output tokens | Caps the length of one answer. Too low a cap makes long batches fail. |
+| Max output tokens | Caps the length of one answer. Too low a cap makes long batches fail. Left empty, OAL sends 32768 (or the model's own limit if that is lower), because OpenRouter sets aside credits for the largest possible answer before each request. |
 | Reasoning effort | None to High. Sent only to models that support reasoning. |
 | Preferred providers | OpenRouter provider names, comma-separated, tried in order. |
 | Allow other providers | Off keeps requests on the preferred providers only. |
@@ -167,6 +167,11 @@ not overwrite it.
   is retried three times after 1, 2 and 4 seconds. If it still fails, its
   values are marked **failed** with the error. **Retry** on a value's badge,
   or **Retry all failed** in the run's panel, tries again.
+- **OpenRouter is holding credits for requests in progress** (a 402 that
+  says "given your current in-flight requests"): the request is retried
+  after 5, 15 and 30 seconds. If it still fails, its values are marked
+  **failed** and the run goes on. A lower **Max output tokens** makes this
+  less likely.
 - **The model cannot be used** (it does not exist, the key is wrong, there
   are no credits, the model rejects the request): the run stops at once and
   says which model and why. There is no fallback model.

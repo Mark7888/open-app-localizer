@@ -177,6 +177,7 @@ func (o *OpenRouter) Models(ctx context.Context) ([]Model, error) {
 				CompletionPrice: perMillion(m.Pricing.Completion),
 				ContextLength:   deref(m.ContextLength),
 				Reasoning:       slices.Contains(m.SupportedParameters, components.ParameterReasoning),
+				MaxOutput:       maxOutput(m.TopProvider.MaxCompletionTokens.GetOrZero()),
 			})
 		}
 		if res.Next == nil || len(res.Result.Data) == 0 {
@@ -197,6 +198,13 @@ func (o *OpenRouter) CheckKey(ctx context.Context) error {
 		return classify("", err)
 	}
 	return nil
+}
+
+func maxOutput(n int64, ok bool) int64 {
+	if !ok || n < 0 {
+		return 0
+	}
+	return n
 }
 
 func deref(p *int64) int64 {
@@ -227,6 +235,9 @@ func classify(model string, err error) error {
 	case http.StatusUnauthorized:
 		return &ModelError{Status: status, Reason: "the API key is not valid (" + msg + ")"}
 	case http.StatusPaymentRequired:
+		if creditsHeld(msg) {
+			return fmt.Errorf("%w (%s)", ErrCreditsHeld, msg)
+		}
 		return &ModelError{Model: model, Status: status, Reason: "there are not enough credits on the OpenRouter account (" + msg + ")"}
 	case http.StatusForbidden:
 		return &ModelError{Model: model, Status: status, Reason: "the request was refused (" + msg + ")"}
@@ -238,6 +249,13 @@ func classify(model string, err error) error {
 		return fmt.Errorf("call OpenRouter: %w", err)
 	}
 	return fmt.Errorf("call OpenRouter: HTTP %d: %s", status, msg)
+}
+
+// creditsHeld reports whether a 402's message says the credits are only
+// held by requests in flight, which OpenRouter asks clients to retry.
+func creditsHeld(msg string) bool {
+	m := strings.ToLower(msg)
+	return strings.Contains(m, "in-flight") || strings.Contains(m, "in flight")
 }
 
 func as[T error](err error) (T, bool) {

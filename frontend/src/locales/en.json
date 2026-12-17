@@ -580,6 +580,7 @@
       "advanced": "Advanced",
       "temperature": "Temperature",
       "maxTokens": "Max output tokens",
+      "maxTokensDefault": "32768 or the model's limit",
       "modelDefault": "Model default",
       "reasoning": "Reasoning effort",
       "reasoningHelp": "Sent only to models that support reasoning.",
