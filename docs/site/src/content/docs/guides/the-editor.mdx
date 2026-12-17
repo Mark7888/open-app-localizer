@@ -22,7 +22,7 @@ what is waiting in that language, like `git status`:
 | **+3** | 3 keys added since the last approved state |
 | **~2** | 2 values changed |
 | **−1** | 1 key deleted |
-| **?4** | 4 values missing: they need a translation |
+| **?4** | 4 values missing: they need a translation (a key deleted from the language counts as deleted, not missing) |
 | a red number | errors in that language |
 | an outlined number | warnings in that language |
 
@@ -66,6 +66,9 @@ Click a value (or select it and press <kbd>Enter</kbd>) to edit it.
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a line break.
 - Your input is also saved when you leave the cell, and two seconds after you
   stop typing.
+- A missing value is filled in only once you type, even if you then delete
+  everything again (an empty translation). Clicking into it and leaving
+  keeps it missing.
 
 Values with line breaks grow to show every line. The **Multi-line cells**
 toggle in the toolbar keeps every cell on one line instead, with `↵` for each
@@ -119,9 +122,13 @@ and every action of the [review steps](/open-app-localizer/review/the-steps/).
 - An action that changed several files at once, such as confirming a
   rename in every language, is undone as a whole, in every file. If you
   changed one of those files afterwards, undo that change first.
+- An AI run is undone file by file: undo in one language file takes back
+  the AI's values there and leaves the others.
+- Adding or removing a language cannot be undone.
 - The history is cleared for a file when it changes outside the app, and
   for the whole project when you switch branches, pull, change the
-  project's settings or apply. It is not kept when you close the app.
+  project's settings or apply. It keeps the latest 200 actions and is not
+  kept when you close the app.
 
 ## Search and filters
 

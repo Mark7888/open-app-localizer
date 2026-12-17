@@ -188,3 +188,53 @@ func TestPluralGroupAndSetValues(t *testing.T) {
 		t.Errorf("ru.json = %q, want %q", got, want)
 	}
 }
+
+func TestRestoreDeletionPutsTheGroupBackInPlace(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"en.json":                   `{"a":"A","z":"Z"}`,
+		".openapplocalizer/en.json": `{"a":"A","items_one":"1 item","items_other":"{{count}} items","page":{"title":"T"},"z":"Z"}`,
+	})
+	m := load(t, dir, project.LayoutFlat)
+	if err := m.RestoreDeletion(&recorder{}, Ref{Path: i18n.Path{"items_other"}}); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"a": "A","items_one": "1 item","items_other": "{{count}} items","z": "Z"}`
+	if got := oneLine(read(t, dir, "en.json")); got != want {
+		t.Errorf("en.json = %s, want %s", got, want)
+	}
+	if err := m.RestoreDeletion(&recorder{}, Ref{Path: i18n.Path{"page", "title"}}); err != nil {
+		t.Fatal(err)
+	}
+	want = `{"a": "A","items_one": "1 item","items_other": "{{count}} items","page": {"title": "T"},"z": "Z"}`
+	if got := oneLine(read(t, dir, "en.json")); got != want {
+		t.Errorf("en.json = %s, want %s", got, want)
+	}
+	if m.HasChanges() {
+		t.Error("changes left after restoring every deletion")
+	}
+}
+
+func TestDeletedTranslationIsNotAlsoMissing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"en.json": `{"a":"A","b":"B","c":"C"}`, ".openapplocalizer/en.json": `{"a":"A","b":"B","c":"C"}`,
+		"de.json": `{"a":"a"}`, ".openapplocalizer/de.json": `{"a":"a","b":"b"}`,
+	})
+	m := load(t, dir, project.LayoutFlat)
+	// b is deleted (step 1); only c is missing.
+	if c := m.Counts("de"); c.Deleted != 1 || c.Missing != 1 {
+		t.Errorf("counts = %+v, want 1 deleted and 1 missing", c)
+	}
+	if n := m.Absent(); n != 1 {
+		t.Errorf("Absent = %d, want 1", n)
+	}
+	if err := m.AddMissingKeys(&recorder{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := oneLine(read(t, dir, "de.json")); got != `{"a": "a","c": null}` {
+		t.Errorf("de.json = %s, want only c added as null", got)
+	}
+}

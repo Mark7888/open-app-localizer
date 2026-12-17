@@ -52,11 +52,21 @@ describe("the stepper", () => {
       editorOverview({ resolve: resolveState({ current: 2, renames: [{ ns: "", path: "a", key: "a", value: "A", candidates: [], suggested: -1 }] as never, missing: 2 }) }),
     );
     await renderEditor();
+    // Step 1 is behind the current step: done, but maybe done by the user, so it does not say "nothing to do".
     expect(screen.getByTestId("step-1")).toHaveAttribute("data-status", "done");
-    expect(within(screen.getByTestId("step-1")).getByText("nothing to do")).toBeInTheDocument();
+    expect(within(screen.getByTestId("step-1")).queryByText("nothing to do")).not.toBeInTheDocument();
     expect(screen.getByTestId("step-2")).toHaveAttribute("aria-current", "step");
+    expect(within(screen.getByTestId("step-3")).getByText("nothing to do")).toBeInTheDocument();
     expect(screen.getByTestId("step-4")).toHaveAttribute("data-status", "waiting");
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+  });
+
+  it("says nothing to do on every step once no step has work", async () => {
+    api.editor.overview.mockResolvedValue(editorOverview({ resolve: resolveState({ current: 5, canApply: true }) }));
+    await renderEditor();
+    for (const step of [1, 2, 3, 4]) {
+      expect(within(screen.getByTestId(`step-${step}`)).getByText("nothing to do")).toBeInTheDocument();
+    }
   });
 
   it("approves and reverts all of the open language in step 1", async () => {

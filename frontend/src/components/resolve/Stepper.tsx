@@ -6,11 +6,20 @@ import type { StepInfo } from "../../api";
 import { useEditorStore } from "../../stores/editorStore";
 import { useRepoStore } from "../../stores/repoStore";
 
-/** One numbered step: ✓ when it has nothing (left) to do, its number otherwise. */
-function StepItem({ info }: { info: StepInfo }) {
+/** The stepper's Apply stage: no step has work (resolve.Step 5 in Go). */
+const STEP_APPLY = 5;
+
+/**
+ * One numbered step: ✓ when it has nothing (left) to do, its number
+ * otherwise. Disk state cannot tell a finished step from one that never had
+ * work, so "nothing to do" is said only of steps after the current one, or
+ * of every step once none has work (SPEC §12.1).
+ */
+function StepItem({ info, current: currentStep }: { info: StepInfo; current: number }) {
   const { t } = useTranslation();
   const current = info.status === "current";
   const done = info.status === "done";
+  const nothingToDo = done && (info.step > currentStep || currentStep === STEP_APPLY);
   return (
     <HStack
       gap="1.5"
@@ -43,9 +52,11 @@ function StepItem({ info }: { info: StepInfo }) {
         {t(`resolve.steps.${info.step}`)}
       </Text>
       {done ? (
-        <Text fontSize="xs" color="fg.subtle">
-          {t("resolve.nothingToDo")}
-        </Text>
+        nothingToDo && (
+          <Text fontSize="xs" color="fg.subtle">
+            {t("resolve.nothingToDo")}
+          </Text>
+        )
       ) : (
         <Badge size="sm" colorPalette={current ? "blue" : "gray"}>
           {t("resolve.count", { count: info.count })}
@@ -72,7 +83,7 @@ export function Stepper({ onApply }: { onApply: () => void }) {
     <HStack as="nav" aria-label={t("resolve.label")} px="3" py="1.5" gap="1" borderBottomWidth="1px" wrap="wrap" data-testid="stepper">
       {resolve.steps.map((s) => (
         <Fragment key={s.step}>
-          <StepItem info={s} />
+          <StepItem info={s} current={resolve.current} />
           <ChevronRight size={14} aria-hidden />
         </Fragment>
       ))}
@@ -83,7 +94,7 @@ export function Stepper({ onApply }: { onApply: () => void }) {
         disabled={!resolve.canApply}
         title={resolve.canApply ? t("resolve.applyTitle") : t("resolve.applyBlocked")}
         onClick={onApply}
-        aria-current={resolve.current === 5 ? "step" : undefined}
+        aria-current={resolve.current === STEP_APPLY ? "step" : undefined}
       >
         <GitCommitHorizontal size={14} />
         {t("resolve.apply")}

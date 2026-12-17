@@ -84,7 +84,7 @@ func (s *Session) editConfig(prefer func() string, fn func(rs *repoSession, c pr
 		if err != nil {
 			return err
 		}
-		if err := project.Save(rs.dir, next); err != nil {
+		if err := project.SaveWith(rs.dir, next, ownWriter{rs.ed.own}.WriteFile); err != nil {
 			return wrap("save the project settings", err)
 		}
 		// Projects may have moved or been rebuilt: no file history fits.

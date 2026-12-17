@@ -179,11 +179,12 @@ func (e *Editor) AcceptDeletions(refs []config.TokenRef) (EditorOverview, error)
 }
 
 // RestoreDeletion puts a deleted key back into the primary at its
-// position with the snapshot value (SPEC §12.4).
+// position with the snapshot value, with the rest of its plural group
+// (SPEC §12.4).
 func (e *Editor) RestoreDeletion(ns, path string) (EditorOverview, error) {
 	p := i18n.ParseID(path)
 	return e.change("restore "+p.Dotted(), func(m *snapshot.Model, w snapshot.Writer) error {
-		return m.Revert(w, m.Project.Primary, ns, p)
+		return m.RestoreDeletion(w, snapshot.Ref{NS: ns, Path: p})
 	})
 }
 

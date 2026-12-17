@@ -21,8 +21,15 @@ they remain, so an unfinished translation never reaches your repository.
 | A namespace file the primary language does not have | warning | yes | Delete the file, or add the namespace to the primary. |
 | A file name that is not a language code | warning | no | `pt_BR.json` and similar are ignored. Rename it (`pt-BR.json`) to use it. |
 | A file that does not match the project's layout | warning | no | Ignored. |
-| The project folder is missing | error | yes | The editor offers **Relocate…** and **Remove**. |
 | Reviewer rejected | warning | no | The [AI reviewer](/open-app-localizer/guides/ai/#results) still failed this value after the last round, or failed it in a review. Read its reasons in the value's AI history, then edit, approve or translate it again. It goes away when the value changes. |
 
 Click a problem to jump to its key. The counts in the panel's header and in
 the file list update as you fix them.
+
+Two problems show on the repository screen instead of the panel:
+
+- **The project folder is missing**, or holds no language files: the project
+  is broken and shows **Relocate…** and **Remove** instead of the editor.
+  See [When a project's folder is gone](/open-app-localizer/guides/set-up-a-project/#when-a-projects-folder-is-gone).
+- **`.openapplocalizer.json` breaks a rule**, for example two projects in the
+  same folder: a red banner above the editor lists what is wrong.

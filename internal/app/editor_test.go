@@ -156,3 +156,37 @@ func TestEditorEndToEnd(t *testing.T) {
 		t.Errorf("UseLiteralDots = %+v, %v", st.Config.Projects, err)
 	}
 }
+
+// An AI chunk is recorded per file: undo in one file leaves the AI's
+// writes in the others (SPEC §15.2).
+func TestPerFileUndoEntries(t *testing.T) {
+	t.Parallel()
+	r := newRemote(t)
+	a, _, _, _ := gitApp(t, r)
+	st := openRepo(t, a)
+	locales := filepath.Join(st.ClonePath, "web", "locales")
+	writeFile(t, filepath.Join(locales, "en", "nav.json"), `{"home":"Home"}`+"\n")
+	writeFile(t, filepath.Join(locales, "de", "nav.json"), `{"home":"Start"}`+"\n")
+	if _, err := a.Session.AddProjects([]project.Input{{Path: "web/locales", Layout: project.LayoutNamespaced, Primary: "en"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Editor.Overview(); err != nil {
+		t.Fatal(err)
+	}
+	x, y := "X", "Y"
+	_, err := a.Editor.changeWith(a.Session.withRepo, "AI translate of de", undoPerFile, func(_ *repoSession, m *snapshot.Model, w snapshot.Writer) error {
+		return m.SetValues(w, "de", []snapshot.Value{{NS: "common", Path: i18n.Path{"title"}, Value: &x}, {NS: "nav", Path: i18n.Path{"home"}, Value: &y}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := a.Editor.Undo("de", "common"); err != nil || !res.Done {
+		t.Fatalf("Undo = %+v, %v", res, err)
+	}
+	if got := readFile(t, filepath.Join(locales, "de", "common.json")); !strings.Contains(got, `"Hallo"`) {
+		t.Errorf("de/common.json after undo = %q, want Hallo back", got)
+	}
+	if got := readFile(t, filepath.Join(locales, "de", "nav.json")); !strings.Contains(got, `"Y"`) {
+		t.Errorf("de/nav.json after undo in common = %q, want the AI's Y kept", got)
+	}
+}

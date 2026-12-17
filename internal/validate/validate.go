@@ -1,6 +1,8 @@
 // Package validate builds a project's problems list (SPEC §13): every
 // error and warning, its level, whether it blocks Apply, and where it is,
-// so the problems panel can jump to the token.
+// so the problems panel can jump to the token. A project whose folder is
+// gone has no list: the repository screen shows it as broken instead
+// (SPEC §8.6).
 package validate
 
 import (
@@ -39,7 +41,6 @@ const (
 	ExtraNamespace      Kind = "extra_namespace"
 	UnknownLanguage     Kind = "unknown_language"
 	LayoutMismatch      Kind = "layout_mismatch"
-	ProjectMissing      Kind = "project_missing"
 	// ReviewerRejected is an AI translation the reviewer still failed
 	// after the last round (SPEC §14.4). It does not block Apply: the
 	// user decides.
@@ -87,7 +88,7 @@ func (b *builder) add(p Problem) {
 		b.seen[p.ID] = 1
 	}
 	switch p.Kind {
-	case InvalidJSON, InvalidValue, KeyCollision, PlaceholderMismatch, ProjectMissing:
+	case InvalidJSON, InvalidValue, KeyCollision, PlaceholderMismatch:
 		p.Level = Error
 	default:
 		p.Level = Warning
@@ -124,13 +125,6 @@ func Rejected(lang, ns, file string, p i18n.Path, reason string) Problem {
 		msg = fmt.Sprintf("Reviewer rejected %s: %s", p.Dotted(), reason)
 	}
 	b.add(Problem{Kind: ReviewerRejected, Lang: lang, NS: ns, File: file, Token: p.ID(), Key: p.Dotted(), Message: msg})
-	return b.out[0]
-}
-
-// Missing is the problem for a project whose folder is gone (SPEC §8.6).
-func Missing(path string) Problem {
-	b := &builder{}
-	b.add(Problem{Kind: ProjectMissing, File: path, Message: fmt.Sprintf("The project folder %s does not exist or holds no language files.", path)})
 	return b.out[0]
 }
 

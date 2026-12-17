@@ -125,9 +125,6 @@ func TestUnfinished(t *testing.T) {
 	if !Unfinished(changed, Check(changed)) {
 		t.Error("a changed primary is not unfinished")
 	}
-	if p := Missing("x/y"); p.Kind != ProjectMissing || !p.Blocks || p.Level != Error {
-		t.Errorf("Missing = %+v", p)
-	}
 }
 
 func TestPluralFormsMayDifferInCount(t *testing.T) {

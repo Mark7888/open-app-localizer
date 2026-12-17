@@ -192,6 +192,30 @@ func TestOpenRestoresTheRememberedBranch(t *testing.T) {
 	}
 }
 
+func TestOpenWithChangesStaysOnTheCurrentBranch(t *testing.T) {
+	t.Parallel()
+	r := newRemote(t)
+	a, _, paths, _ := gitApp(t, r)
+	st := openRepo(t, a)
+	writeFile(t, filepath.Join(st.ClonePath, "README.md"), "edited\n")
+	a.Session.Close()
+	l := config.RepoList{Repos: []config.Repo{{Owner: "o", Name: "r", LastBranch: "feature"}}}
+	if err := config.SaveRepos(paths.Repos(), l); err != nil {
+		t.Fatal(err)
+	}
+
+	if st := openRepo(t, a); st.Branch != "main" {
+		t.Errorf("branch = %q, want main: the changes keep the checkout from running", st.Branch)
+	}
+	if b, _ := os.ReadFile(filepath.Join(st.ClonePath, "README.md")); string(b) != "edited\n" {
+		t.Errorf("README = %q, want the local change kept", b)
+	}
+	l, _ = config.LoadRepos(paths.Repos())
+	if l.Repos[0].LastBranch != "main" {
+		t.Errorf("remembered branch = %q, want main", l.Repos[0].LastBranch)
+	}
+}
+
 func TestCloneFailureAndRetry(t *testing.T) {
 	t.Parallel()
 	r := newRemote(t)

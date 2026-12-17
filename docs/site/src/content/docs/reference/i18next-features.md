@@ -49,7 +49,8 @@ Plural keys use the i18next v4 suffixes: `_zero`, `_one`, `_two`, `_few`,
 forms each language needs come from the Unicode CLDR plural rules built into
 the app, so a German file is expected to have `_one` and `_other`, and a
 Polish file `_one`, `_few`, `_many` and `_other`, whatever forms English
-uses. `_zero` is expected only where the primary language has it. A plural
+uses. `_zero` is expected where the primary language has it, and always in
+languages whose rules have a zero form, such as Arabic and Latvian. A plural
 form may leave out `{{count}}`, as in "one item".
 
 ## Formatting
