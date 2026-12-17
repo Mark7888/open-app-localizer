@@ -500,10 +500,13 @@ a primary array shows up as a chain of index changes. That's accepted
   key containing dots (`"home.title": "…"`) is shown as **one token labelled
   with its dotted name** at the level where it sits.
 - **Collision:** a flat dotted key and a nested path that resolve to the same
-  key in one file (`"home.title"` and `{"home":{"title"}}`) is an **error**. On
-  the first collision, OAL asks "Does this project use literal dots
-  (`keySeparator: false`)?". Yes → saves `keySeparator: false` to the project
-  config and the error goes away.
+  key in one file (`"home.title"` and `{"home":{"title"}}`) is an **error**.
+  Only values collide: a dotted key next to an object of the same name
+  (`"home.title"` and `{"home":{"subtitle"}}`) is fine. On the first collision,
+  OAL asks "Does this project use literal dots (`keySeparator: false`)?".
+  Yes → saves `keySeparator: false` to the project config and the error goes
+  away. No → the collision stays an error and the question is not asked again
+  while the project stays open.
 - With `keySeparator: false`, dotted keys are literal and shown as one leaf each.
 - The mode can also be switched manually in repo settings, at any time. OAL
   suggests literal mode only when there is a collision.
@@ -521,6 +524,9 @@ Validation:
 - Each non-primary value must contain **exactly the same set** of
   interpolation variables, `$t()` references and tags as the primary value.
   Order may differ. A mismatch is an **error** that blocks Apply.
+- **Plural forms** are compared with the primary's `_other` form (or the same
+  form when the primary has it), ignoring `{{count}}`: a language's `_one`
+  form may say "one item" instead of "{{count}} item".
 - A `$t(key)` that points at a key that does not exist (in the same language,
   same namespace or `ns:key`) is a **warning** that blocks Apply.
 
@@ -584,8 +590,8 @@ For each token, compare the language file with its snapshot:
 
 | Operation | Effect on disk |
 |---|---|
-| **Approve** (token / file / all) | Copy the current file value into the snapshot. Approving takes the state *at that moment*: later edits show as changed again. Approving a deletion removes the key from the snapshot. |
-| **Revert** (token / file / all) | Copy the snapshot value back into the file. Reverting a deletion restores the key at the primary's position. |
+| **Approve** (token / file / all) | Copy the current file value into the snapshot. Approving takes the state *at that moment*: later edits show as changed again. Approving a deletion removes the key from the snapshot, except a deletion in a non-primary language of a key the primary still has: that writes `null` to the file (missing) and keeps the snapshot value as the previous value (§10.4). A `null` cannot be approved, and neither can a number or boolean. |
+| **Revert** (token / file / all) | Copy the snapshot value back into the file. Reverting a deletion restores the key at the primary's position; reverting an added key deletes it. |
 | **Rename** (§12.3) | Renames the key in every language file and snapshot of the project, keeping values. |
 | **Edit** | Writes the file (auto-save, §11.6). |
 | **AI write** | Writes the AI's value into the file; it shows as changed/added and needs approval (§14). |
@@ -620,8 +626,16 @@ Every operation writes immediately. There is no separate "save the resolve".
 **Primary language changed** (§8.5): the snapshots are rebuilt with the same
 procedure.
 
-**A language file without a snapshot** (a new language added outside OAL, or a
-deleted snapshot): the same procedure, for that language only.
+**When it runs:** each time a project is opened or its files change, OAL looks
+for languages to baseline:
+
+- The primary has no snapshot at all → the whole project is baselined (first
+  setup), every language.
+- Otherwise, only a language with **no snapshot at all** (a new language added
+  outside OAL, or its deleted snapshot folder) is baselined, alone.
+- A single missing snapshot file of a language that has others (a new
+  namespace file in the primary, say) is not baselined: its keys show as
+  **added**, to review like any other change.
 
 ### 10.6 Unfinished work
 
@@ -638,7 +652,9 @@ Unfinished work blocks Apply for that project and triggers the pull warning
 
 - `fsnotify` watches every project folder (recursively for namespaced projects)
   and `.openapplocalizer.json`. Events are debounced (~200 ms), then the affected
-  files are re-parsed and the state recomputed.
+  files are re-parsed and the state recomputed, and the UI is told with the
+  `editor:changed` event (the changed paths, and whether the change came from
+  outside OAL).
 - OAL's own writes are recognised and ignored (path + content hash of the last
   write).
 - An outside edit **clears that file's undo history** (§15.4).
@@ -651,8 +667,10 @@ Unfinished work blocks Apply for that project and triggers the pull warning
 
 ### 10.8 Adding and removing languages
 
-- **Add language:** a searchable list of BCP 47 codes with English names (codes
-  already present are excluded). Creates the file (or, for namespaced projects,
+- **Add language:** a searchable list of BCP 47 codes with English names: every
+  locale CLDR has plural rules for plus common regional and script variants
+  (`pt-BR`, `zh-Hant`, …); codes already present are excluded. Any other valid
+  code can be typed in. Creates the file (or, for namespaced projects,
   every namespace file) with **every key `null`** in the primary's order, plus
   an empty snapshot. Optionally starts AI translation right away (§14).
 - **Remove language:** confirmation, then deletes the language's file(s) and its
@@ -665,7 +683,8 @@ Per repo + branch + project in `state/<repo>/session/<branch>/<project-id>.json`
 
 - **declined rename pairs** (so they aren't suggested again);
 - **AI history** per token (translator ↔ reviewer exchanges, verdicts) (§14.5);
-- UI state: selected language, expanded nodes, filters.
+- UI state: selected language, collapsed nodes (everything starts expanded),
+  filters, and whether the problems panel is open.
 
 Cleared on **Apply** for that project (except UI state). Everything else is
 recomputed from disk. Undo history is not persisted (§15.4).
@@ -699,8 +718,9 @@ A narrow list, like VS Code's explorer:
 
 - One entry per language, by English name and file ("German (de.json)"). The
   primary is first and marked.
-- Per entry: a count of changes / missing / problems, coloured like git
-  (green/yellow/red dots).
+- Per entry: counts coloured like git: `+` added (green), `~` changed
+  (yellow), `−` deleted (red), `?` missing (purple), then the number of errors
+  and warnings. Zero counts are hidden.
 - Unknown files: listed with a warning icon, not selectable.
 - **Add language** at the bottom; **Remove language** in the entry's context menu.
 - Selecting a language opens it in the editor.
@@ -721,29 +741,42 @@ A narrow list, like VS Code's explorer:
   collapsing a node does the same in both panes.
 - **Virtualised:** only visible rows are rendered, so files with thousands of
   keys stay fast. Sync-scrolling is built on the shared row model.
-- Rows are coloured by state (§10.2). Clicking a changed token highlights it
-  and shows a **character-by-character diff** against the snapshot value.
+- **Row order:** keys in the primary's order; a key only the selected language
+  has comes right after the key that precedes it in that language's file.
+- Rows are coloured by state (§10.2). Selecting a token (clicking its key or
+  its cell) highlights the row and shows, under it, the previous value (§11.5)
+  with a **character-by-character diff** against the snapshot value for a
+  changed token, and the token's problems in full.
+- A file that is not valid JSON shows a read-only notice above the panes and
+  contributes no rows until it is fixed.
 
 ### 11.4 Search and filters
 
 - Search box (Ctrl/⌘+F): matches key paths and values in both panes.
-- Filters: **changed** (added/changed/deleted), **missing**, **errors/warnings**.
-  They can be combined. Filtering keeps ancestors visible so the tree stays
-  readable, and keeps both panes aligned.
+- Filters: **changed** (added/changed/deleted), **missing**, **errors/warnings**,
+  judged on the edited side. They can be combined: a row shows when it passes
+  **any** of the chosen filters. Filtering keeps ancestors visible so the tree
+  stays readable, and keeps both panes aligned. While searching, collapsed
+  nodes open so every match shows.
+- Jumping to a problem (§13) clears the search and filters and opens the
+  collapsed nodes above the token, so the jump always lands.
 
 ### 11.5 Previous value
 
-When the user clicks into an editable cell, a **"Previous value:"** line
-appears under **both** the primary row and the target row, showing each
-snapshot's value (when it differs from the current value, or the current value
-is `null`).
+When the user selects a token or clicks into an editable cell, a **"Previous
+value:"** line appears under **both** the primary row and the target row,
+showing each snapshot's value (when it differs from the current value, or the
+current value is `null`).
 
 ### 11.6 Editing and auto-save
 
 - Enter commits the cell, Esc cancels. Shift+Enter inserts a line break.
 - **Multi-line values:** a cell grows into a multi-line text area automatically
   when its value contains line breaks. A toolbar toggle turns this off (cells
-  stay single-line and show `↵`).
+  stay single-line and show `↵`); the choice is the global setting
+  `singleLineCells` (§18.1).
+- **Concurrent edit:** see §10.7. Typing into a cell whose token is `null`
+  fills it, even with an empty string.
 - **Auto-save:** when the user leaves the cell (blur), or after **2 seconds**
   idle while typing.
 - Per-token actions on hover/selection: Approve, Revert, **Translate with AI**,
@@ -1102,6 +1135,8 @@ author, time, and changed files.
 ### 18.1 Global settings (`settings.json` + keychain)
 
 - **Appearance:** theme (System / Light / Dark; default System).
+- **Editor:** single-line cells (`singleLineCells`, default off), set from the
+  editor toolbar's "Multi-line cells" toggle (§11.6).
 - **AI:** OpenRouter API key (keychain; set / replace / remove), default
   Translator and Reviewer models with Advanced options, default max rounds (3).
 - **Updates:** channel (Stable / Beta / Nightly), "Check for updates" (§20).

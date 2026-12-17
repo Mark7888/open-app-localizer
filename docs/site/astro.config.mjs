@@ -47,13 +47,22 @@ export default defineConfig({
 						'guides/add-a-repository',
 						'guides/set-up-a-project',
 						'guides/branches-and-pulling',
+						'guides/the-editor',
+						'guides/languages',
 						'guides/settings',
 						'guides/troubleshooting',
 					],
 				},
 				{
 					label: 'Reference',
-					items: ['reference/config-file', 'reference/privacy', 'reference/faq'],
+					items: [
+						'reference/config-file',
+						'reference/snapshot-files',
+						'reference/i18next-features',
+						'reference/problems',
+						'reference/privacy',
+						'reference/faq',
+					],
 				},
 				{
 					label: 'Contributing',

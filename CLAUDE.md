@@ -31,6 +31,8 @@ behaviour, and update SPEC.md in the same PR when behaviour changes.**
 | `internal/resolve/` | Stepper state and step logic, rename detection (SPEC §12). |
 | `internal/validate/` | Problems list (SPEC §13). |
 | `internal/watch/` | fsnotify watcher, own-write suppression (SPEC §10.7). |
+| `internal/editor/` | The editor's view model built from a snapshot model: file-list overview and the aligned two-pane rows (SPEC §11). |
+| `internal/fsx/` | Atomic file writes shared by every package that writes user files (SPEC §9.7). |
 | `internal/undo/` | Per-file undo/redo with multi-file entries (SPEC §15). |
 | `internal/ai/` | OpenRouter client wrapper, translate → review loop, prompts, schemas, cost estimate/cap, history (SPEC §14). |
 | `internal/update/` | Self-updater, copied from two-place-paste and adapted (SPEC §20). |
