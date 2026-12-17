@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"io/fs"
+	"slices"
 )
 
 // sessionVersion is the schema version session files are written with.
@@ -24,12 +25,55 @@ type UIState struct {
 	ProblemsOpen bool `json:"problemsOpen"`
 }
 
+// TokenRef names one token of a project: its namespace ("" in a flat
+// project) and its path as an i18n.Path ID. Lang is "" where the token is
+// the same in every language.
+type TokenRef struct {
+	Lang string `json:"lang,omitempty"`
+	NS   string `json:"ns"`
+	Path string `json:"path"`
+}
+
+// RenamePair is a removed primary token and an added one that may be its
+// new name (SPEC §12.3).
+type RenamePair struct {
+	From TokenRef `json:"from"`
+	To   TokenRef `json:"to"`
+}
+
 // SessionState is state/<repo>/session/<branch>/<project-id>.json (SPEC
-// §10.9). Declined renames and AI history join it with the resolve flow
-// and AI.
+// §10.9). AI history joins it with AI.
 type SessionState struct {
-	Version int     `json:"version"`
-	UI      UIState `json:"ui"`
+	Version int `json:"version"`
+	// Declined are rename suggestions the user said are not renames; they
+	// are not suggested again (SPEC §12.3).
+	Declined []RenamePair `json:"declined"`
+	// Renamed are the renames confirmed since the last Apply, for the
+	// commit message (SPEC §17.2).
+	Renamed []RenamePair `json:"renamed"`
+	// Filled are translations OAL wrote into a missing (null) token. They
+	// are reviewed in step 4, not step 1 (SPEC §12.2).
+	Filled []TokenRef `json:"filled"`
+	UI     UIState    `json:"ui"`
+}
+
+// IsFilled reports whether t was filled in from missing.
+func (s SessionState) IsFilled(t TokenRef) bool { return slices.Contains(s.Filled, t) }
+
+// AddFilled remembers that t was filled in from missing.
+func (s *SessionState) AddFilled(t TokenRef) {
+	if !s.IsFilled(t) {
+		s.Filled = append(s.Filled, t)
+	}
+}
+
+// IsDeclined reports whether a rename pair was declined.
+func (s SessionState) IsDeclined(p RenamePair) bool { return slices.Contains(s.Declined, p) }
+
+// ClearResolve forgets everything but the UI state: what Apply does (SPEC
+// §10.9).
+func (s *SessionState) ClearResolve() {
+	s.Declined, s.Renamed, s.Filled = []RenamePair{}, []RenamePair{}, []TokenRef{}
 }
 
 // LoadSession reads a session file. A missing or unreadable file gives an
@@ -47,6 +91,15 @@ func LoadSession(path string) (SessionState, error) {
 	s.Version = sessionVersion
 	if s.UI.Collapsed == nil {
 		s.UI.Collapsed = []string{}
+	}
+	if s.Declined == nil {
+		s.Declined = []RenamePair{}
+	}
+	if s.Renamed == nil {
+		s.Renamed = []RenamePair{}
+	}
+	if s.Filled == nil {
+		s.Filled = []TokenRef{}
 	}
 	if s.UI.Filters == nil {
 		s.UI.Filters = []string{}

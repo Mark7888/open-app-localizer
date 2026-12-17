@@ -507,3 +507,28 @@ func TestLossEmpty(t *testing.T) {
 		t.Error("Loss.Empty is wrong")
 	}
 }
+
+func TestShowFileAndChangesIn(t *testing.T) {
+	t.Parallel()
+	r, _ := newRepo(t, map[string]answer{
+		"show HEAD:web/en.json":  {out: `{"a":"A"}`},
+		"show HEAD:web/new.json": {code: 128, stderr: "fatal: path 'web/new.json' does not exist in 'HEAD'"},
+		"show HEAD:web/bad.json": {code: 1, stderr: "boom"},
+		"status --porcelain=v2 -z --untracked-files=all -- web .openapplocalizer.json": {out: "? web/fr.json\x00"},
+	})
+	ctx := context.Background()
+	b, ok, err := r.ShowFile(ctx, "HEAD", "web/en.json")
+	if err != nil || !ok || string(b) != `{"a":"A"}` {
+		t.Errorf("ShowFile(en) = %q, %v, %v", b, ok, err)
+	}
+	if _, ok, err := r.ShowFile(ctx, "HEAD", "web/new.json"); err != nil || ok {
+		t.Errorf("ShowFile(new) = %v, %v; want absent", ok, err)
+	}
+	if _, _, err := r.ShowFile(ctx, "HEAD", "web/bad.json"); err == nil {
+		t.Error("ShowFile(bad) err = nil")
+	}
+	cs, err := r.ChangesIn(ctx, "web", ".openapplocalizer.json")
+	if err != nil || len(cs) != 1 || cs[0].Path != "web/fr.json" || cs[0].Kind != ChangeUntracked {
+		t.Errorf("ChangesIn = %+v, %v", cs, err)
+	}
+}

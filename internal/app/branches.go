@@ -63,6 +63,7 @@ func (s *Session) SwitchBranch(name string, discard bool) (SwitchResult, error) 
 		if err := rs.repo.Checkout(rs.ctx, name); err != nil {
 			return wrap("switch branch", err)
 		}
+		rs.ed.history.ClearAll()
 		if err := s.rememberBranch(rs, name); err != nil {
 			s.d.Logger.Warn("could not remember the branch", "error", err)
 		}
@@ -105,6 +106,7 @@ func (s *Session) Pull() (PullResult, error) {
 	var res PullResult
 	err := s.withTree(func(rs *repoSession) error {
 		err := rs.repo.Pull(rs.ctx)
+		rs.ed.history.ClearAll()
 		if errors.Is(err, gitx.ErrConflict) {
 			s.d.Logger.Info("pull stopped by a conflict and was undone", "repo", rs.owner+"/"+rs.name)
 			res.Conflict, res.Message = true, err.Error()
@@ -135,6 +137,7 @@ func (s *Session) ForcePull() (RepoState, error) {
 	var st RepoState
 	err := s.withTree(func(rs *repoSession) error {
 		s.d.Logger.Info("force pull", "repo", rs.owner+"/"+rs.name)
+		rs.ed.history.ClearAll()
 		if err := rs.repo.ForcePull(rs.ctx); err != nil {
 			return wrap("force pull", err)
 		}
