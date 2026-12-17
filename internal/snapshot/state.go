@@ -88,8 +88,15 @@ type Counts struct {
 	Changed int `json:"changed"`
 	Deleted int `json:"deleted"`
 	// Missing counts nulls and tokens the language lacks compared with
-	// the primary.
+	// the primary; a deleted token counts as deleted only.
 	Missing int `json:"missing"`
+}
+
+// absent reports whether a translation lacks the token at p entirely: not
+// in the file, and not in the snapshot either (that is a deletion, counted
+// and reviewed as one, SPEC §12.2).
+func absent(f *File, p i18n.Path) bool {
+	return i18n.Lookup(f.Tree, p) == nil && LeafAt(f.Snap, p) == nil
 }
 
 // Counts counts the changes and missing tokens of a language. An invalid
@@ -120,7 +127,7 @@ func (m *Model) Counts(code string) Counts {
 			continue
 		}
 		for _, e := range i18n.Leaves(m.Expected(code, f.NS)) {
-			if i18n.Lookup(f.Tree, e.Path) == nil {
+			if absent(f, e.Path) {
 				c.Missing++
 			}
 		}

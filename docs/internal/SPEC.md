@@ -1,6 +1,6 @@
 # Open App Localizer — Specification
 
-**Status:** agreed design, pre-implementation (2026-12-16).
+**Status:** implemented in v1 (phases 1–5 of `PLAN.md`); checked against the code on 2026-12-17.
 **Repository:** `github.com/Mark7888/open-app-localizer` · **Bundle ID:** `com.mark7888.openapplocalizer` · **License:** MPL-2.0 · **Default branch:** `master`
 
 This document is the source of truth for behaviour. Code and comments cite it as
@@ -186,7 +186,7 @@ app works without AI (§14.12).
 | OpenRouter API key | keychain | no |
 | Added repos, last branch per repo, last project per repo | `repos.json` | no |
 | Project context, glossary | `state/<repo>/local.json` | no |
-| Session state (declined renames, AI history) | `state/<repo>/session/…` | no |
+| Session state (declined and confirmed renames, filled-in values, AI history, UI state) | `state/<repo>/session/…` | no |
 | Projects, layouts, primary languages, key separator, repo-wide model and round overrides | `.openapplocalizer.json` in the repo | **yes** |
 | Snapshots | `<project path>/.openapplocalizer/` in the repo | **yes** |
 
@@ -393,7 +393,8 @@ settings.
 Rules:
 
 - Project paths must be unique and must not be nested inside each other
-  (validation error in setup and in the problems panel).
+  (validation error in setup, and an error banner on the repo screen listing
+  every broken rule of the file).
 - A project path must stay inside the repo, cannot be the repo root, and
   cannot be or lie inside `.git` or a `.openapplocalizer` snapshot folder.
 - Project IDs are 16 random hex characters. IDs and names must be unique.
@@ -544,7 +545,10 @@ language's CLDR plural rules** (embedded CLDR data):
 
 - Missing forms the language needs → missing (`null`), to translate.
 - Extra forms the language doesn't use → warning (offer delete).
-- `_zero` and the `_ordinal_*` forms are expected only where the primary has them.
+- `_zero` is expected in a language whose CLDR rules lack a zero form only
+  where the primary has it (languages with a CLDR zero form, such as Arabic
+  or Latvian, always need it). The `_ordinal_*` forms are expected only for
+  keys the primary has ordinal forms of.
 - The AI gets all the primary's forms plus the exact form it must produce, with
   example numbers for that form (§14.6).
 
@@ -658,8 +662,8 @@ Unfinished work blocks Apply for that project and triggers the pull warning
   files are re-parsed and the state recomputed, and the UI is told with the
   `editor:changed` event (the changed paths, and whether the change came from
   outside OAL).
-- OAL's own writes are recognised and ignored (path + content hash of the last
-  write). A file already reported is not reported again while its content is
+- OAL's own writes (language files, snapshots and `.openapplocalizer.json`)
+  are recognised and ignored (path + content hash of the last write). A file already reported is not reported again while its content is
   unchanged: one write can arrive as several events, and a late one would
   otherwise count as another outside edit and clear undo history recorded
   since.
@@ -733,7 +737,9 @@ A narrow list, like VS Code's explorer:
   primary is first and marked.
 - Per entry: counts coloured like git: `+` added (green), `~` changed
   (yellow), `−` deleted (red), `?` missing (purple), then the number of errors
-  and warnings. Zero counts are hidden.
+  and warnings. Zero counts are hidden. Missing counts `null`s and keys the
+  primary has that the language lacks; a key the language deleted since its
+  snapshot counts as deleted only.
 - Unknown files: listed with a warning icon, not selectable.
 - **Add language** at the bottom; **Remove language** in the entry's context menu.
 - Selecting a language opens it in the editor.
@@ -789,7 +795,8 @@ current value is `null`).
   stay single-line and show `↵`); the choice is the global setting
   `singleLineCells` (§18.1).
 - **Concurrent edit:** see §10.7. Typing into a cell whose token is `null`
-  fills it, even with an empty string.
+  fills it, even with an empty string (type and delete). Opening it and
+  leaving without typing keeps it missing.
 - **Auto-save:** when the user leaves the cell (blur), or after **2 seconds**
   idle while typing.
 - Per-token actions on hover/selection: Approve, Revert, **Translate with AI**,
@@ -810,11 +817,12 @@ A stepper shows where the project is:
 **① Language changes → ② Renames → ③ Deletions → ④ Translations → Apply → Push**
 
 - The stepper is computed from disk state (§10), per project.
-- Only the current step is clickable. Completed steps show ✓; steps with
-  nothing to do are skipped (shown as ✓ with "nothing to do"). Disk state
-  cannot tell a finished step from one that never had work, so every step
-  before the current one shows ✓, and "nothing to do" while no step has work.
-  A step with work shows its count.
+- The steps are not buttons: the step bar always shows the current step.
+  Completed steps show ✓; steps with nothing to do are skipped (shown as ✓
+  with "nothing to do"). Disk state cannot tell a finished step from one that
+  never had work, so every step before the current one shows ✓ alone, later
+  steps without work show "nothing to do", and every step does while no step
+  has work. A step with work shows its count.
 - The current step is the first one with work, in order. Step 1 must be
   complete before steps 2–4 become available.
 - Below the stepper a **step bar** holds the current step's actions and lists.
@@ -890,9 +898,11 @@ Primary tokens in the snapshot but not in the file (after renames):
 - **Accept** (per token, or Accept all): removes the key from every language
   file and snapshot.
 - **Restore:** puts the key back into the primary at its original position with
-  the snapshot value.
+  the snapshot value (right after the key that precedes it in the primary's
+  snapshot).
 
-Plural groups are accepted or restored together.
+Plural groups are accepted or restored together: accepting removes every form
+once the primary has none left, restoring brings back every deleted form.
 
 ### 12.5 Step 4: Additions and changes (primary)
 
@@ -949,11 +959,16 @@ every error and warning for the current project. Clicking one jumps to the token
 | Namespace file in a language but not in the primary | warning | yes |
 | Unknown language file/folder (invalid code, underscore) | warning | no (ignored) |
 | File not matching the layout | warning | no (ignored) |
-| Project folder missing | error | yes (project broken) |
 | Reviewer rejected (§14.4) | warning | no (user decides) |
 
 "Reviewer rejected" stands while the token still has the value the reviewer
 judged; any change to the value clears it.
+
+Two kinds of problem are shown outside the panel, on the repo screen: a
+project whose folder is missing or holds no language files is **broken**
+(§8.6) and shows Relocate / Remove instead of the editor, so it has no
+problems list and cannot be applied; and rules of `.openapplocalizer.json`
+that are broken (§8.2) are listed in an error banner above the editor.
 
 All blocking items must be resolved before Apply. Nothing unfinished is ever
 committed.
@@ -1150,8 +1165,8 @@ Rename detection is **not** AI-based (§12.3).
 
 ### 14.12 No API key
 
-All AI actions are disabled, with a tooltip linking to Settings. Everything
-works manually.
+All AI actions are disabled, with a tooltip that points to Settings → AI.
+Everything works manually.
 
 ## 15. Undo and redo
 
@@ -1159,14 +1174,15 @@ works manually.
 
 Every change OAL makes to files: cell edits, approve, revert, rename confirm,
 deletion accept/restore, delete unknown key, mode choice in step 4 (and the
-resulting `null`s), and AI writes.
+resulting `null`s), add missing keys, and AI writes. Adding or removing a
+language is not undone: it clears the history of the files it touched.
 
 ### 15.2 Scope
 
 - **One history per file.** Undo in file B goes back only through B's actions,
   even if A was edited in between.
 - An AI run writes into many files; undo in the active file undoes only that
-  file's AI writes.
+  file's AI writes. Each finished chunk is one entry per file it wrote.
 - A **bulk action spanning several files** (e.g. Approve all across languages,
   confirm rename in every language) is **one entry** that is undone as a whole,
   in every file it touched, whichever of those files is active.
@@ -1179,8 +1195,8 @@ An entry that spans several files can only be undone when it is the latest
 entry in **all** of them; otherwise OAL says which action has to be undone
 first. If a file no longer holds what the entry wrote (changed outside OAL
 before the watcher reported it), the entry is dropped, that file's history is
-cleared, and nothing is written. The history keeps the latest 200 entries per
-file.
+cleared, and nothing is written. The history keeps the latest 200 entries
+across all files; older ones are dropped.
 
 ### 15.3 Keys
 
@@ -1273,8 +1289,9 @@ author, time, and changed files.
 ### 18.1 Global settings (`settings.json` + keychain)
 
 - **Appearance:** theme (System / Light / Dark; default System).
-- **Editor:** single-line cells (`singleLineCells`, default off), set from the
-  editor toolbar's "Multi-line cells" toggle (§11.6).
+- **Editor:** single-line cells (`singleLineCells`, default off), stored in
+  `settings.json` but set only from the editor toolbar's "Multi-line cells"
+  toggle (§11.6); the Settings screen has no control for it.
 - **AI:** OpenRouter API key (keychain; set / replace / remove), default
   Translator and Reviewer models with Advanced options, default max rounds (3).
 - **Updates:** channel (Stable / Beta / Nightly), "Check for updates" (§20).

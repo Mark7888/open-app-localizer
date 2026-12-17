@@ -340,14 +340,28 @@ func (e *Editor) change(what string, fn func(m *snapshot.Model, w snapshot.Write
 // for operations that are not undone (adding and removing a language):
 // the files they touch lose their undo history.
 func (e *Editor) changeIn(with func(func(rs *repoSession) error) error, what string, fn func(m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
-	return e.changeWith(with, what, false, func(_ *repoSession, m *snapshot.Model, w snapshot.Writer) error { return fn(m, w) })
+	return e.changeWith(with, what, undoNone, func(_ *repoSession, m *snapshot.Model, w snapshot.Writer) error { return fn(m, w) })
 }
 
-// changeWith runs one operation that writes files. With record, the files
-// it wrote become one undo entry (SPEC §15.1); otherwise their histories
-// are cleared. The entry is recorded even when the operation failed half
-// way, so what did reach the disk can be undone.
-func (e *Editor) changeWith(with func(func(rs *repoSession) error) error, what string, record bool, fn func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
+// undoMode is how an operation's writes enter the undo history (SPEC
+// §15).
+type undoMode int
+
+const (
+	// undoNone records nothing and clears the histories of the files
+	// written: the operation cannot be undone.
+	undoNone undoMode = iota
+	// undoEntry records one entry, undone as a whole in every file.
+	undoEntry
+	// undoPerFile records one entry per file, so undo in one file leaves
+	// the others alone (an AI chunk, SPEC §15.2).
+	undoPerFile
+)
+
+// changeWith runs one operation that writes files and records them in the
+// undo history as mode says. An entry is recorded even when the operation
+// failed half way, so what did reach the disk can be undone.
+func (e *Editor) changeWith(with func(func(rs *repoSession) error) error, what string, mode undoMode, fn func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
 	var o EditorOverview
 	err := e.withProjectIn(with, func(rs *repoSession, m *snapshot.Model) error {
 		rec := undo.NewRecorder(ownWriter{rs.ed.own})
@@ -357,9 +371,22 @@ func (e *Editor) changeWith(with func(func(rs *repoSession) error) error, what s
 		for _, c := range changes {
 			keys = append(keys, undoKey(rs.dir, c.Path))
 		}
-		if record {
+		switch mode {
+		case undoEntry:
 			rs.ed.history.Record(what, keys, changes)
-		} else {
+		case undoPerFile:
+			byKey := map[string][]undo.Change{}
+			var order []string
+			for i, c := range changes {
+				if _, ok := byKey[keys[i]]; !ok {
+					order = append(order, keys[i])
+				}
+				byKey[keys[i]] = append(byKey[keys[i]], c)
+			}
+			for _, k := range order {
+				rs.ed.history.Record(what, []string{k}, byKey[k])
+			}
+		default:
 			for _, k := range keys {
 				rs.ed.history.Clear(k)
 			}
@@ -378,7 +405,7 @@ func (e *Editor) changeWith(with func(func(rs *repoSession) error) error, what s
 // record is change for an operation that can be undone, with access to
 // the repository (for the session file).
 func (e *Editor) record(what string, fn func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error) (EditorOverview, error) {
-	return e.changeWith(e.s.withRepo, what, true, fn)
+	return e.changeWith(e.s.withRepo, what, undoEntry, fn)
 }
 
 func (e *Editor) overview(rs *repoSession, m *snapshot.Model) EditorOverview {
@@ -509,9 +536,10 @@ func (e *Editor) KnownLanguages() ([]i18n.KnownLanguage, error) {
 }
 
 // AddLanguage creates a language with every token missing (SPEC §10.8).
+// Like removing one, it is not an undo entry (SPEC §15.1).
 func (e *Editor) AddLanguage(code string) (EditorOverview, error) {
 	code = strings.TrimSpace(code)
-	o, err := e.change("add "+code, func(m *snapshot.Model, w snapshot.Writer) error {
+	o, err := e.changeIn(e.s.withRepo, "add "+code, func(m *snapshot.Model, w snapshot.Writer) error {
 		return m.AddLanguage(w, code)
 	})
 	if err == nil {

@@ -288,6 +288,11 @@ func (s *Session) checkoutRemembered(rs *repoSession, entry config.Repo) error {
 		return wrap("list the local changes", err)
 	}
 	if len(changes) > 0 {
+		// Nothing is discarded: OAL stays on the current branch and
+		// remembers it, so the next open does not try again (SPEC §6.3).
+		if err := s.rememberBranch(rs, current); err != nil {
+			s.d.Logger.Warn("could not remember the branch", "error", err)
+		}
 		return fmt.Errorf("the working tree of %s has changes; staying on %s", current, current)
 	}
 	if err := rs.repo.Checkout(rs.ctx, want); err != nil {

@@ -1,7 +1,8 @@
 # Open App Localizer — Implementation plan
 
-**Status:** proposal (2026-12-16). Based on `docs/internal/SPEC.md` as agreed on
-the same date.
+**Status:** done. All five phases are merged (2026-12-17), and `SPEC.md` was
+checked against the code afterwards. Based on `docs/internal/SPEC.md` as agreed
+on 2026-12-16.
 
 v1 is built in **five phases, one PR each**. Every phase leaves `master`
 building, tested and usable to the extent of what it adds, and (from phase 1 on)
@@ -284,7 +285,8 @@ reaches the logs. Tag `v1.0.0`.
 4. **Origin of `null`s in step 1 (§12.2).** The spec excludes "`null`s that
    came from step 4" from step 1, but disk state does not record where a `null`
    came from. Plan: every `null` is step-4 work, and step 1 only shows non-null
-   differences and deletions. This should be written into SPEC §12.2 in phase 4.
+   differences and deletions. Settled in phase 4 and written into SPEC §12.2
+   (values filled in from `null` are remembered in the session, §10.9).
 5. **Key validation call (§5).** Settled in phase 5: `GET /api/v1/key`,
    which costs nothing, recorded in SPEC §5.
 6. **Integration and E2E tests** stay out of v1 (§24). The fake-runner unit

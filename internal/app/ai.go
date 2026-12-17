@@ -273,7 +273,7 @@ func (a *AI) SaveRepoOverride(o ai.Override) (RepoAIConfig, error) {
 		if c.AI, err = mergeOverride(c.AI, o); err != nil {
 			return err
 		}
-		if err := project.Save(rs.dir, c); err != nil {
+		if err := project.SaveWith(rs.dir, c, ownWriter{rs.ed.own}.WriteFile); err != nil {
 			return wrap("save the project settings", err)
 		}
 		a.s.refresh(rs, "")
@@ -754,8 +754,9 @@ func (a *AI) Start(req AIRequest) (AIRunState, error) {
 	return run.snapshot(), nil
 }
 
-// write stores a finished chunk (SPEC §14.7): the values as one undo entry,
-// the tokens filled in from missing, and every token's history.
+// write stores a finished chunk (SPEC §14.7): the values, as one undo entry
+// per file (SPEC §15.2), the tokens filled in from missing, and every
+// token's history.
 func (a *AI) write(rs *repoSession, projectID, branch string, kind ai.Kind, lang string, results []ai.Result, start map[ai.Ref]*string) error {
 	e := a.s.app.Editor
 	with := func(fn func(*repoSession) error) error {
@@ -772,7 +773,7 @@ func (a *AI) write(rs *repoSession, projectID, branch string, kind ai.Kind, lang
 	}
 	what := fmt.Sprintf("AI %s of %s", kind, lang)
 	var files []string
-	_, err := e.changeWith(with, what, true, func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error {
+	_, err := e.changeWith(with, what, undoPerFile, func(rs *repoSession, m *snapshot.Model, w snapshot.Writer) error {
 		var values []snapshot.Value
 		var filled []config.TokenRef
 		for i, r := range results {

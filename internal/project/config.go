@@ -104,8 +104,9 @@ type Project struct {
 type Config struct {
 	Version  int       `json:"version"`
 	Projects []Project `json:"projects"`
-	// AI holds the repo-wide AI overrides. OAL does not edit them yet, so
-	// they are kept exactly as found.
+	// AI holds the repo-wide AI overrides (SPEC §14.2), kept raw so keys
+	// OAL does not know survive a save; the app reads and merges the ones
+	// it knows.
 	AI json.RawMessage `json:"ai,omitempty"`
 }
 
@@ -162,6 +163,15 @@ func Parse(b []byte) (Config, error) {
 // atomically, indented with two spaces. It refuses to replace a file that
 // Load cannot read (SPEC §8.2).
 func Save(repoDir string, c Config) error {
+	return SaveWith(repoDir, c, func(path string, data []byte) error {
+		return fsx.WriteFileAtomic(path, data, 0o644) //nolint:wrapcheck // SaveWith wraps it.
+	})
+}
+
+// SaveWith is Save writing through write, which must write atomically.
+// The app passes its own writer so the file watcher knows the write is
+// OAL's (SPEC §10.7).
+func SaveWith(repoDir string, c Config, write func(path string, data []byte) error) error {
 	if _, err := Load(repoDir); err != nil && !errors.Is(err, ErrNoConfig) {
 		return fmt.Errorf("refusing to overwrite %s: %w", FileName, err)
 	}
@@ -179,7 +189,7 @@ func Save(repoDir string, c Config) error {
 	if err := enc.Encode(c); err != nil {
 		return fmt.Errorf("encode %s: %w", FileName, err)
 	}
-	if err := fsx.WriteFileAtomic(filepath.Join(repoDir, FileName), buf.Bytes(), 0o644); err != nil {
+	if err := write(filepath.Join(repoDir, FileName), buf.Bytes()); err != nil {
 		return fmt.Errorf("save %s: %w", FileName, err)
 	}
 	return nil

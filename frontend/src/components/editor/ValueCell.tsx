@@ -68,6 +68,8 @@ export function ValueCell({ cell, label, editable, multiline, onSave, onFocus }:
   const [conflict, setConflict] = useState<{ mine: string; disk: string | null } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const area = useRef<HTMLTextAreaElement | null>(null);
+  // Whether the user typed since the cell opened: only typing fills a missing value (SPEC §11.6).
+  const typed = useRef(false);
 
   // The value on disk changed: take it, unless the user has unsaved input that differs.
   // Adjusted while rendering rather than in an effect, so the cell never shows a stale value.
@@ -92,6 +94,8 @@ export function ValueCell({ cell, label, editable, multiline, onSave, onFocus }:
   const save = async (value: string) => {
     clearTimeout(timer.current);
     if (value === base) return;
+    // Opening a missing value and leaving it without typing keeps it missing.
+    if (base === null && !typed.current) return;
     setBase(value);
     await onSave(value);
   };
@@ -100,6 +104,7 @@ export function ValueCell({ cell, label, editable, multiline, onSave, onFocus }:
     if (!editable) return;
     setDraft(diskValue ?? "");
     setBase(diskValue);
+    typed.current = false;
     setEditing(true);
     onFocus();
   };
@@ -155,6 +160,7 @@ export function ValueCell({ cell, label, editable, multiline, onSave, onFocus }:
         overflowX={multiline ? undefined : "hidden"}
         onChange={(e) => {
           const v = e.target.value;
+          typed.current = true;
           setDraft(v);
           clearTimeout(timer.current);
           timer.current = setTimeout(() => void save(v), AUTO_SAVE_DELAY);

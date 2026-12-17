@@ -203,6 +203,41 @@ func (m *Model) AcceptDeletion(w Writer, ref Ref) error {
 	return errors.Join(append(errs, m.save(w, c))...)
 }
 
+// RestoreDeletion puts a token the primary deleted back into the primary
+// file, with its snapshot value, where the snapshot has it (SPEC §12.4).
+// A plural form brings back every deleted form of its group.
+func (m *Model) RestoreDeletion(w Writer, ref Ref) error {
+	f, err := m.file(m.Project.Primary, ref.NS)
+	if err != nil {
+		return err
+	}
+	if err := writable(f); err != nil {
+		return err
+	}
+	paths := []i18n.Path{ref.Path}
+	if _, plural := i18n.SplitPlural(ref.Path.Last()); plural {
+		if g := pluralGroup(f.Snap, ref.Path); len(g) > 0 {
+			paths = g
+		}
+	}
+	changed := false
+	for _, p := range paths {
+		if LeafAt(f.Tree, p) != nil {
+			// This form was not deleted.
+			continue
+		}
+		c, err := m.revert(f, p)
+		if err != nil {
+			return err
+		}
+		changed = changed || c
+	}
+	if !changed {
+		return nil
+	}
+	return m.saveFile(w, f)
+}
+
 // DeleteKey removes a token from one language's file and snapshot: the
 // option for a key the primary does not have (SPEC §12.2).
 func (m *Model) DeleteKey(w Writer, lang, ns string, p i18n.Path) error {
@@ -308,7 +343,7 @@ func (m *Model) StartTranslations(w Writer, refs []Ref) error {
 
 // AddMissingKeys writes null for every token a translation lacks compared
 // with the primary, so it shows as missing and can be filled in (SPEC
-// §10.4).
+// §10.4). A deleted token is left to step 1.
 func (m *Model) AddMissingKeys(w Writer) error {
 	var c changed
 	var errs []error
@@ -324,7 +359,7 @@ func (m *Model) AddMissingKeys(w Writer) error {
 			}
 			exp := m.Expected(l.Code, ns)
 			for _, e := range i18n.Leaves(exp) {
-				if f.Tree != nil && i18n.Lookup(f.Tree, e.Path) != nil {
+				if !absent(f, e.Path) {
 					continue
 				}
 				if f.Tree == nil {
@@ -339,7 +374,8 @@ func (m *Model) AddMissingKeys(w Writer) error {
 	return errors.Join(append(errs, m.save(w, c))...)
 }
 
-// Absent counts the tokens translations lack compared with the primary.
+// Absent counts the tokens translations lack compared with the primary,
+// leaving out deleted ones (they are step 1 changes).
 func (m *Model) Absent() int {
 	n := 0
 	for _, l := range m.Languages[1:] {
@@ -349,7 +385,7 @@ func (m *Model) Absent() int {
 				continue
 			}
 			for _, e := range i18n.Leaves(m.Expected(l.Code, ns)) {
-				if i18n.Lookup(f.Tree, e.Path) == nil {
+				if absent(f, e.Path) {
 					n++
 				}
 			}

@@ -80,6 +80,17 @@ describe("the editor", () => {
     expect(api.editor.setValue).toHaveBeenCalledTimes(1);
   });
 
+  it("fills a missing value only when the user types, even with an empty string", async () => {
+    await renderEditor();
+    await userEvent.click(screen.getByRole("button", { name: "Edit home.cta" }));
+    await userEvent.keyboard("{Enter}");
+    expect(api.editor.setValue).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit home.cta" }));
+    await userEvent.keyboard("x{Backspace}{Enter}");
+    await waitFor(() => expect(api.editor.setValue).toHaveBeenCalledWith("de", "", "home\u001fcta", ""));
+  });
+
   it("adds a line break with Shift+Enter", async () => {
     await renderEditor();
     await userEvent.click(screen.getByRole("button", { name: "Edit home.cta" }));

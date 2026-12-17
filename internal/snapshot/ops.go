@@ -123,12 +123,52 @@ func (m *Model) revert(f *File, p i18n.Path) (bool, error) {
 	if f.Tree == nil {
 		f.Tree = i18n.NewObject()
 	}
-	// Written in the primary's order, so a restored key lands at the
-	// primary's position (SPEC §10.3).
+	created := len(p)
+	for i := range p {
+		if i18n.Lookup(f.Tree, p[:i+1]) == nil {
+			created = i
+			break
+		}
+	}
+	// A translation is written in the primary's order, so a restored key
+	// lands at the primary's position (SPEC §10.3). The primary sets the
+	// order itself: a key restored there goes back where its snapshot has
+	// it (SPEC §12.4).
 	if err := i18n.SetAt(f.Tree, p, snap.Clone(), m.order(f.Lang, f.NS)); err != nil {
 		return false, fmt.Errorf("revert %s: %w", p.Dotted(), err)
 	}
+	if f.Lang == m.Project.Primary {
+		placeAsIn(f.Tree, f.Snap, p, created)
+	}
 	return true, nil
+}
+
+// placeAsIn moves the keys of p that were just created, from level from
+// on, to where ref has them: right after the nearest key before them in
+// ref that the tree also has, or first.
+func placeAsIn(root, ref *i18n.Node, p i18n.Path, from int) {
+	for i := from; i < len(p); i++ {
+		n, r := i18n.Lookup(root, p[:i]), i18n.Lookup(ref, p[:i])
+		if n == nil || r == nil || n.Kind != i18n.KindObject || r.Kind != i18n.KindObject {
+			return
+		}
+		key := p[i]
+		at := slices.IndexFunc(n.Members, func(m i18n.Member) bool { return m.Key == key })
+		if at < 0 {
+			return
+		}
+		member := n.Members[at]
+		n.Members = slices.Delete(n.Members, at, at+1)
+		order := r.Keys()
+		to := 0
+		for j := slices.Index(order, key) - 1; j >= 0; j-- {
+			if k := slices.IndexFunc(n.Members, func(m i18n.Member) bool { return m.Key == order[j] }); k >= 0 {
+				to = k + 1
+				break
+			}
+		}
+		n.Members = slices.Insert(n.Members, to, member)
+	}
 }
 
 // Approve copies a token's current value into its snapshot (SPEC §10.3).

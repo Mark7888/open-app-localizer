@@ -173,6 +173,10 @@ func TestAIRound(t *testing.T) {
 	if got := readFile(t, filepath.Join(clone, project.FileName)); !strings.Contains(got, `"translatorModel": "t/m"`) {
 		t.Errorf("config = %s", got)
 	}
+	// OAL's own write of the config is not an outside edit (SPEC §10.7).
+	if rs, _ := a.Session.current(); !rs.ed.own.IsOwn(filepath.Join(clone, project.FileName)) {
+		t.Error("the saved config is not recorded as OAL's own write")
+	}
 	if _, err := a.AI.SaveLocal(config.Local{Context: "A shop for cats.", Glossary: []ai.GlossaryEntry{{Term: "Bye", Translations: map[string]string{"de": "Tschüss"}}}}); err != nil {
 		t.Fatal(err)
 	}
