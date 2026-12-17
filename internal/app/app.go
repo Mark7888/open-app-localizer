@@ -37,6 +37,10 @@ type Deps struct {
 	// After waits like time.After; the fetch loop uses it so tests can
 	// drive time (SPEC §7.1). Nil means time.After.
 	After func(time.Duration) <-chan time.Time
+	// WatchAfter waits like time.After for the file watcher's debounce
+	// (SPEC §10.7), separately from After so tests can drive each on its
+	// own. Nil means time.After.
+	WatchAfter func(time.Duration) <-chan time.Time
 	// CloneURL is where a repository is cloned from. Nil means
 	// https://github.com/<owner>/<name>.git (SPEC §3.4); tests point it at a
 	// local repository.
@@ -52,6 +56,7 @@ type App struct {
 	Settings *Settings
 	Repos    *Repos
 	Session  *Session
+	Editor   *Editor
 	Updates  *Updates
 
 	// base is the app's lifetime: every call the frontend makes derives its
@@ -73,6 +78,9 @@ func New(d Deps) (*App, error) {
 	}
 	if d.After == nil {
 		d.After = time.After
+	}
+	if d.WatchAfter == nil {
+		d.WatchAfter = time.After
 	}
 	base, cancel := context.WithCancel(context.Background())
 	a := &App{base: base, cancel: cancel}
@@ -96,6 +104,7 @@ func New(d Deps) (*App, error) {
 	a.Settings = &Settings{app: a, d: d, updates: mgr}
 	reposMu := &sync.Mutex{}
 	a.Session = &Session{app: a, d: d, reposMu: reposMu}
+	a.Editor = &Editor{s: a.Session}
 	a.Repos = &Repos{app: a, d: d, gh: github.NewClient(gh), mu: reposMu}
 	a.Updates = updates
 
@@ -114,7 +123,9 @@ func (a *App) Shutdown() {
 }
 
 // Bind is what main hands to Wails to generate bindings for.
-func (a *App) Bind() []any { return []any{a.System, a.Settings, a.Repos, a.Session, a.Updates} }
+func (a *App) Bind() []any {
+	return []any{a.System, a.Settings, a.Repos, a.Session, a.Editor, a.Updates}
+}
 
 // call returns a context for one frontend call, bounded by timeout.
 func (a *App) call(timeout time.Duration) (context.Context, context.CancelFunc) {

@@ -3,6 +3,7 @@ package i18n
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -78,4 +79,46 @@ func EnglishName(code string) string {
 		name += " (" + strings.Join(extra, ", ") + ")"
 	}
 	return name
+}
+
+// commonVariants are regional and script variants offered in the Add
+// language list on top of the languages CLDR has plural rules for.
+var commonVariants = []string{
+	"ar-EG", "ar-SA", "de-AT", "de-CH", "en-AU", "en-CA", "en-GB", "en-IE", "en-IN", "en-NZ", "en-US",
+	"es-419", "es-AR", "es-ES", "es-MX", "es-US", "fr-BE", "fr-CA", "fr-CH", "fr-FR", "it-CH", "nl-BE",
+	"pt-BR", "pt-PT", "sr-Cyrl", "sr-Latn", "zh-CN", "zh-HK", "zh-Hans", "zh-Hant", "zh-TW",
+}
+
+// KnownLanguage is a language code with its English name.
+type KnownLanguage struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// KnownLanguages lists the language codes offered when adding a language
+// (SPEC §10.8): every language CLDR has plural rules for and common
+// regional variants, sorted by English name. Any other valid code can be
+// typed in.
+func KnownLanguages() []KnownLanguage {
+	loadPlurals()
+	seen := map[string]bool{}
+	var out []KnownLanguage
+	for _, c := range append(slices.Clone(cardinalRules.locales), commonVariants...) {
+		if seen[strings.ToLower(c)] || !ValidCode(c) {
+			continue
+		}
+		seen[strings.ToLower(c)] = true
+		name := EnglishName(c)
+		if name == c {
+			continue
+		}
+		out = append(out, KnownLanguage{Code: c, Name: name})
+	}
+	slices.SortFunc(out, func(a, b KnownLanguage) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Code, b.Code)
+	})
+	return out
 }

@@ -22,12 +22,28 @@ type fakeRuntime struct {
 	mu     sync.Mutex
 	events []string
 	opened []string
+	// editor, when set, receives every EditorChange sent.
+	editor chan EditorChange
 }
 
-func (f *fakeRuntime) Emit(name string, _ ...any) {
+func (f *fakeRuntime) Emit(name string, data ...any) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.events = append(f.events, name)
+	ch := f.editor
+	f.mu.Unlock()
+	if c, ok := firstArg(data).(EditorChange); ok && ch != nil {
+		select {
+		case ch <- c:
+		default: // A test that stopped listening must not block the app.
+		}
+	}
+}
+
+func firstArg(data []any) any {
+	if len(data) == 0 {
+		return nil
+	}
+	return data[0]
 }
 
 func (f *fakeRuntime) OpenURL(url string) {

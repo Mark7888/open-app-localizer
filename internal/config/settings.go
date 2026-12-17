@@ -37,6 +37,9 @@ type Settings struct {
 	// FirstRunDone is set when the user has finished the first-run screen
 	// (SPEC §5); later starts only repeat its dependency checks.
 	FirstRunDone bool `json:"firstRunDone"`
+	// SingleLineCells turns off growing editor cells into multi-line text
+	// areas; cells stay one line and show ↵ for line breaks (SPEC §11.6).
+	SingleLineCells bool `json:"singleLineCells"`
 }
 
 // DefaultSettings are the settings of a fresh install.

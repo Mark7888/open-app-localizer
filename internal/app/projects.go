@@ -68,7 +68,9 @@ func (s *Session) InspectFolder(rel string) (project.Folder, error) {
 // editConfig loads the config (or starts an empty one when the repository
 // has none), applies fn, saves it to the working tree, and refreshes the
 // state. An unreadable config is never overwritten (SPEC §8.2).
-func (s *Session) editConfig(prefer func() string, fn func(rs *repoSession, c project.Config) (project.Config, error)) (RepoState, error) {
+// after, when set, runs once the new config is saved and loaded, with the
+// lock still held.
+func (s *Session) editConfig(prefer func() string, fn func(rs *repoSession, c project.Config) (project.Config, error), after func(rs *repoSession) error) (RepoState, error) {
 	var st RepoState
 	err := s.withRepo(func(rs *repoSession) error {
 		c, err := project.Load(rs.dir)
@@ -91,6 +93,9 @@ func (s *Session) editConfig(prefer func() string, fn func(rs *repoSession, c pr
 			if err := s.updateEntry(rs, func(r *config.Repo) { r.LastProject = id }); err != nil {
 				s.d.Logger.Warn("could not remember the project", "error", err)
 			}
+		}
+		if after != nil {
+			return after(rs)
 		}
 		return nil
 	})
@@ -118,17 +123,37 @@ func (s *Session) AddProjects(inputs []project.Input) (RepoState, error) {
 			s.d.Logger.Info("project added", "repo", rs.owner+"/"+rs.name, "project", p.ID, "path", p.Path)
 		}
 		return c, nil
-	})
+	}, nil)
 }
 
 // UpdateProject changes a project's name, folder, layout, primary language
 // or key separator (SPEC §8.5). Snapshots are expected under a new folder;
-// they are not moved (see RelocateProject).
+// they are not moved (see RelocateProject). A new primary language
+// rebuilds the snapshots the way first setup does.
 func (s *Session) UpdateProject(id string, in project.Input) (RepoState, error) {
+	primaryChanged := false
 	return s.editConfig(func() string { return id }, func(_ *repoSession, c project.Config) (project.Config, error) {
-		next, _, err := c.Update(id, in)
+		old, _ := c.Find(id)
+		next, p, err := c.Update(id, in)
+		primaryChanged = err == nil && old.Primary != p.Primary
 		return next, wrap("change the project", err)
+	}, func(rs *repoSession) error {
+		if !primaryChanged || project.Broken(rs.dir, mustFind(rs, id)) {
+			return nil
+		}
+		return s.rebuildBaseline(rs)
 	})
+}
+
+// mustFind returns the project id of the repository's config, or a zero
+// project (which Broken reports as broken) when it cannot be read.
+func mustFind(rs *repoSession, id string) project.Project {
+	c, err := project.Load(rs.dir)
+	if err != nil {
+		return project.Project{}
+	}
+	p, _ := c.Find(id)
+	return p
 }
 
 // RelocateProject points a broken project at its new folder (SPEC §8.6).
@@ -158,7 +183,7 @@ func (s *Session) RelocateProject(id, newPath string) (RepoState, error) {
 			return c, wrap("relocate the project", err)
 		}
 		return next, nil
-	})
+	}, nil)
 }
 
 // RemoveProject takes a project out of .openapplocalizer.json (SPEC §8.5)
@@ -177,7 +202,7 @@ func (s *Session) RemoveProject(id string, deleteSnapshots bool) (RepoState, err
 		}
 		s.d.Logger.Info("project removed", "repo", rs.owner+"/"+rs.name, "project", id, "snapshotsDeleted", deleteSnapshots)
 		return next, nil
-	})
+	}, nil)
 }
 
 // ProjectLanguages lists the languages found in a project's folder, for the
