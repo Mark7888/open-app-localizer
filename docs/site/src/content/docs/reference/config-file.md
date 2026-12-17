@@ -34,7 +34,32 @@ projects. The app reads it from the checked-out branch.
 | `projects[].layout` | `flat`: one file per language, `<path>/<code>.json`. `namespaced`: one folder per language, `<path>/<code>/<namespace>.json`. |
 | `projects[].primary` | The primary language's code, for example `en`. |
 | `projects[].keySeparator` | `"."` when a dot in a key nests it (the i18next default), or `false` when dots are part of the key. |
-| `ai` | Optional AI model settings for the whole repository. Added with AI translation in a later version; the app keeps the field as it is. |
+| `ai` | Optional AI overrides for the whole repository, see [below](#ai-overrides). |
+
+## AI overrides
+
+The `ai` object overrides the global [AI settings](/open-app-localizer/guides/ai/)
+for every project of the repository. The app writes it from the repository's
+settings; it is there only while something is overridden, and **Reset to
+global** removes it. Every field is optional:
+
+```json
+"ai": {
+  "translatorModel": "anthropic/claude-sonnet-4",
+  "reviewerModel": "openai/gpt-5",
+  "translatorAdvanced": { "temperature": 0.2, "provider": { "order": ["anthropic"] } },
+  "reviewerAdvanced": { "reasoningEffort": "low", "provider": {} },
+  "maxRounds": 2
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `translatorModel`, `reviewerModel` | OpenRouter model IDs. Missing: the global model. |
+| `translatorAdvanced`, `reviewerAdvanced` | Replace that role's global Advanced options as a whole: `temperature` (0–2), `maxTokens`, `reasoningEffort` (`none`, `minimal`, `low`, `medium`, `high`), and `provider` with `order` (provider names), `allowFallbacks` (`false` to use only those), `sort` (`price`, `throughput`, `latency`) and `denyDataCollection`. |
+| `maxRounds` | Translate → review rounds per value, 1–10. |
+
+Fields the app does not know are kept as they are.
 
 ## Rules
 
@@ -52,5 +77,5 @@ by hand, or on GitHub and pull.
 ## What is not in this file
 
 Settings that are yours alone stay on your computer: the last branch and
-project you opened, and (with AI translation) your API key, project context
-and glossary.
+project you opened, your OpenRouter API key (in the system keychain), and
+the repository's AI project context and glossary.

@@ -25,6 +25,21 @@ at a time, or edit a value before you approve it (see
 Missing values are not part of step 1: every missing value is translated in
 step 4.
 
+## Review with AI
+
+With an [OpenRouter API key](/open-app-localizer/guides/ai/#set-it-up), two
+more buttons help with many changes or a language you do not read:
+
+- **AI review** lets the reviewer model check every change of every language
+  in this step against the primary language. Each value gets an **AI** badge
+  with the verdict; values it fails with major severity are also listed as
+  **Reviewer rejected** in the problems panel. Nothing is written.
+- **Fix with AI** sends the values the reviewer flagged back to the
+  translator with the reviewer's feedback, then reviews the result again.
+  The fixed values replace the edits and still need your approval.
+
+Click a badge to read the reviewer's reasons.
+
 <kbd>F8</kbd> jumps to the next change in the open language and
 <kbd>Ctrl</kbd>+<kbd>PgDn</kbd> (<kbd>⌘</kbd><kbd>⌥</kbd><kbd>↓</kbd>) to the
 next language.

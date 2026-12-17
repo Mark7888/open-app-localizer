@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io/fs"
 	"slices"
+
+	"github.com/Mark7888/open-app-localizer/internal/ai"
 )
 
 // sessionVersion is the schema version session files are written with.
@@ -42,7 +44,7 @@ type RenamePair struct {
 }
 
 // SessionState is state/<repo>/session/<branch>/<project-id>.json (SPEC
-// §10.9). AI history joins it with AI.
+// §10.9).
 type SessionState struct {
 	Version int `json:"version"`
 	// Declined are rename suggestions the user said are not renames; they
@@ -54,7 +56,31 @@ type SessionState struct {
 	// Filled are translations OAL wrote into a missing (null) token. They
 	// are reviewed in step 4, not step 1 (SPEC §12.2).
 	Filled []TokenRef `json:"filled"`
-	UI     UIState    `json:"ui"`
+	// AI is the AI history of every token an AI run touched (SPEC
+	// §14.5).
+	AI []ai.TokenHistory `json:"ai"`
+	UI UIState           `json:"ui"`
+}
+
+// AIHistory returns the history of a token, if it has one.
+func (s SessionState) AIHistory(r ai.Ref) (ai.TokenHistory, bool) {
+	for _, h := range s.AI {
+		if h.Ref == r {
+			return h, true
+		}
+	}
+	return ai.TokenHistory{}, false
+}
+
+// AddAIHistory merges a run's history of a token into the session.
+func (s *SessionState) AddAIHistory(h ai.TokenHistory) {
+	for i, old := range s.AI {
+		if old.Ref == h.Ref {
+			s.AI[i] = old.Merge(h)
+			return
+		}
+	}
+	s.AI = append(s.AI, h)
 }
 
 // IsFilled reports whether t was filled in from missing.
@@ -73,7 +99,7 @@ func (s SessionState) IsDeclined(p RenamePair) bool { return slices.Contains(s.D
 // ClearResolve forgets everything but the UI state: what Apply does (SPEC
 // §10.9).
 func (s *SessionState) ClearResolve() {
-	s.Declined, s.Renamed, s.Filled = []RenamePair{}, []RenamePair{}, []TokenRef{}
+	s.Declined, s.Renamed, s.Filled, s.AI = []RenamePair{}, []RenamePair{}, []TokenRef{}, []ai.TokenHistory{}
 }
 
 // LoadSession reads a session file. A missing or unreadable file gives an
@@ -100,6 +126,9 @@ func LoadSession(path string) (SessionState, error) {
 	}
 	if s.Filled == nil {
 		s.Filled = []TokenRef{}
+	}
+	if s.AI == nil {
+		s.AI = []ai.TokenHistory{}
 	}
 	if s.UI.Filters == nil {
 		s.UI.Filters = []string{}

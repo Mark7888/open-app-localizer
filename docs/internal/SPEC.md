@@ -197,7 +197,8 @@ One setup screen with a checklist, in order:
 1. **git** installed and new enough (§3.2).
 2. **gh** installed, new enough and logged in (§3.2).
 3. **OpenRouter API key** (optional): input field + "Skip, add it later in
-   Settings". The key is validated with a cheap API call before saving.
+   Settings". The key is validated before saving with `GET /api/v1/key`
+   (the key's own metadata), which costs nothing.
 4. **Continue** → the repository list (§6).
 
 Steps 1–2 also run at every later start; step 3 only on first run.
@@ -387,7 +388,7 @@ settings.
 | `projects[].layout` | `flat` (`<path>/<code>.json`) or `namespaced` (`<path>/<code>/<namespace>.json`). |
 | `projects[].primary` | Primary language code. |
 | `projects[].keySeparator` | `"."` (default) or `false` (literal dots, §9.4). |
-| `ai` | **Optional, repo-wide** overrides of the global AI defaults (§14.2). Present only when the user overrides; removed when they reset to global. |
+| `ai` | **Optional, repo-wide** overrides of the global AI defaults (§14.2). Present only when the user overrides; removed when they reset to global. Every field is optional: `translatorModel`, `reviewerModel` (empty: global), `translatorAdvanced`, `reviewerAdvanced` (replace that role's global Advanced options as a whole: `temperature`, `maxTokens`, `reasoningEffort`, `provider` with `order`, `allowFallbacks`, `sort`, `denyDataCollection`), `maxRounds` (1–10, 0: global). |
 
 Rules:
 
@@ -396,8 +397,10 @@ Rules:
 - A project path must stay inside the repo, cannot be the repo root, and
   cannot be or lie inside `.git` or a `.openapplocalizer` snapshot folder.
 - Project IDs are 16 random hex characters. IDs and names must be unique.
-- OAL writes the file with 2-space indentation and a trailing newline, and
-  keeps an `ai` object it does not understand as it is.
+- OAL writes the file with 2-space indentation and a trailing newline. In
+  the `ai` object it writes only the keys above and keeps every other key as
+  it is; an `ai` value that cannot be read is reported in repo settings and
+  the global settings apply.
 - Project context and glossary are **not** in this file (they are local, §14.6).
 - An unknown `version`, or a file that is not valid JSON, is an error shown on
   the repo screen with the parse error. OAL does not overwrite it.
@@ -846,7 +849,7 @@ translation that differs from its snapshot for any other reason is step 1.
 | Key renamed | Treated as delete + add |
 | Placeholder/array/plural problems on a changed value | Shown inline. Must be fixed or reverted. |
 
-- **AI review** (§14.10): checks each changed value against the primary and
+- **AI review** (§14.3, §14.11): checks each changed value against the primary and
   flags likely mistakes. After it finishes, **Fix with AI** applies the
   reviewer's suggestions through the translator. Results still need approval.
 
@@ -949,6 +952,9 @@ every error and warning for the current project. Clicking one jumps to the token
 | Project folder missing | error | yes (project broken) |
 | Reviewer rejected (§14.4) | warning | no (user decides) |
 
+"Reviewer rejected" stands while the token still has the value the reviewer
+judged; any change to the value clears it.
+
 All blocking items must be resolved before Apply. Nothing unfinished is ever
 committed.
 
@@ -974,7 +980,13 @@ keychain (§4.3).
   support structured output** (JSON schema).
 - **Advanced** dropdown per role: temperature, max output tokens, reasoning
   effort (where the model supports it), provider preferences (OpenRouter
-  routing options).
+  routing options: preferred providers in order, allow fallbacks, sort by
+  price/throughput/latency, deny data collection). Every request also sets
+  `require_parameters`, so only providers that honour the JSON schema serve
+  it.
+- The model list (`GET /api/v1/models?supported_parameters=structured_outputs`)
+  is fetched when a model picker opens or a run needs prices, and kept for an
+  hour; the picker can refresh it.
 - **No fallback model.** If the selected model fails (removed, errors,
   unavailable), OAL shows a clear, visible error naming the model and the
   reason, and stops the run.
@@ -995,6 +1007,26 @@ For each token being translated into a language:
 
 All results land in the files as changed values that **need approval** (§12.5).
 
+Each token ends with a status, shown as its badge (§14.4): **passed**,
+**minor** (a minor fail ended the loop), **rejected** (still a major fail
+after round N, or a major fail of a review) or **failed** (§14.10).
+
+Three kinds of run share the loop:
+
+- **Translate:** from the primary value (§12.5, per-cell Translate with AI,
+  Add language).
+- **Review:** one reviewer pass over the current values, nothing written
+  (§12.2 AI review, per-cell Review with AI). The verdict is the token's
+  status; the reviewed value is remembered so "Reviewer rejected" (§13)
+  clears when it changes.
+- **Fix:** the translator gets the current value and the reviewer's last
+  verdict, then the loop runs as for Translate (Fix with AI).
+
+A token the user changes while a run works on it keeps the user's value: a
+finished chunk skips any token whose value is no longer the one the run
+started from. A run belongs to the open project and branch; if either
+changes, its next write stops it. One run at a time per repository.
+
 Code-level checks run on every translation before review: placeholder set
 (§9.5), non-empty, valid JSON shape. A check failure counts as a failed round
 with the check's message as feedback.
@@ -1012,6 +1044,11 @@ round (input context, each translation, each verdict with severity, reason and
 suggested fix), plus model names, token counts and cost per call. Persisted
 across restarts in the session state (§10.9). Cleared on Apply.
 
+The input kept per call is the token's own item as sent (key, source,
+context), not the whole prompt; usage and cost are the whole request's, with
+the number of keys that shared it. Later runs on a token append to its
+history (at most 60 calls are kept); its status is the latest run's.
+
 ### 14.6 Context sent to the models
 
 - **Key path** and **neighbouring keys** (siblings in the same object, with
@@ -1025,14 +1062,33 @@ across restarts in the session state (§10.9). Cleared on Apply.
   that form in the target language.
 - Placeholders and tags are sent **unmasked** so the model has context. The
   prompt instructs the model to keep them exactly. Validation (§14.3) enforces it.
+- Up to eight siblings are sent; plural forms of the same key go into the
+  plural block instead. Only glossary entries whose term appears in the
+  chunk's source text (case-insensitive) are sent, with the fixed
+  translation for the target language.
 
 Project context and glossary are **repo-wide and local** (`state/<repo>/local.json`),
 edited in repo settings. Not committed.
+
+```json
+{
+  "version": 1,
+  "context": "…",
+  "glossary": [
+    { "term": "Acme", "neverTranslate": true, "translations": {} },
+    { "term": "cart", "neverTranslate": false, "translations": { "de": "Warenkorb" }, "note": "…" }
+  ]
+}
+```
 
 ### 14.7 Batching and order
 
 - Requests are per language, in **chunks of 50 keys**, with a structured-output
   JSON schema (`{ key → value }` for translation; `{ key → verdict }` for review).
+  In the request and schema each key is a short ID (`t1`…`t50`), so the
+  schema is valid whatever characters the real keys contain; the items list
+  maps IDs to keys. Strict schemas: every ID is required, nothing else is
+  allowed. A Markdown code fence around the JSON is tolerated.
 - **Languages run one after another** (no parallelism between languages). Chunks
   of one language run in sequence.
 - Each finished chunk is **written to disk immediately**. Cancelling keeps
@@ -1048,19 +1104,32 @@ model, running cost, and **Cancel**.
 - **Estimate before running:** computed from prompt sizes and the models'
   prices, shown as a **range**: minimum = 1 round (translate + review), maximum
   = N rounds. Example: "between $0.03 and $0.15". The user confirms.
+  Prompt sizes are the real prompts at about four bytes a token; a
+  translation's output is guessed at 1.3 × its source, a verdict at 60
+  tokens plus the source. A review run is one pass: minimum = maximum. When a
+  model's price is unknown the confirmation says so, and the run has no cap.
 - **Actual cost** shown afterwards (and in the history modal per call), from
-  OpenRouter's usage data.
+  OpenRouter's usage data (`usage.cost`); when a response lacks it, from its
+  token counts and the model's price, else the running cost is shown as "at
+  least".
 - **Automatic spending cap:** 3 × the maximum estimate. When reached, the run
   pauses and asks: amount spent, how much of the work is left (e.g. "10% left"),
-  a new estimate for the rest, **Continue** / **Stop**.
+  a new estimate for the rest, **Continue** / **Stop**. Continue raises the
+  cap to the amount spent plus 3 × the new maximum. The cap is checked
+  before every request.
 
 ### 14.10 Errors and retries
 
 - On an API error, invalid JSON or missing keys in a response: **retry 3 times**
-  with a short backoff (1 s, 2 s, 4 s).
+  with a short backoff (1 s, 2 s, 4 s). The SDK's own retries are off. After
+  the last attempt the keys a response did return are kept; only the missing
+  ones fail. A translation that fails review because the review request
+  failed is not written.
 - Still failing → the affected tokens are marked **failed** with the error and a
   **Retry** button (per token and "Retry all failed"). Model-level errors
   (model not found, auth, no credits) stop the run with a visible error (§14.2).
+  Model-level means HTTP 400, 401, 402, 403, 404, 413 or 422; 408, 429, 5xx
+  and network errors are retried.
 
 ### 14.11 AI everywhere
 
@@ -1070,7 +1139,12 @@ AI can replace manual work wherever there is a manual action:
 - **Step 4:** Automatic translation (§12.5).
 - **Any editable cell:** **Translate with AI** and **Review with AI**, also
   outside the stepper (for example, to redo one bad translation).
-- **Add language:** optional translate-all after creating it (§10.8).
+- **Add language:** optional translate-all after creating it (§10.8): a
+  checkbox in the Add language dialog.
+- **Step 4 automatic** is one call: the run approves its primary tokens and
+  nulls their translations (as Start translating does) only once the cost is
+  confirmed, so cancelling the confirmation changes nothing. Manual choices
+  in the same grid are applied first.
 
 Rename detection is **not** AI-based (§12.3).
 
@@ -1212,7 +1286,8 @@ author, time, and changed files.
 - **Projects:** list; add / edit (name, folder, layout, primary, key separator) /
   remove / relocate (§8.5–8.6).
 - **AI overrides (repo-wide):** models, Advanced, max rounds. "Reset to global"
-  removes the override from `.openapplocalizer.json`.
+  removes the override from `.openapplocalizer.json`. Changes are written at
+  once and committed by the next Apply.
 - **Project context and glossary** (local, repo-wide).
 - **Clone:** path, Open folder, Copy path, Remove repository.
 
@@ -1319,7 +1394,8 @@ every build and shown in Settings → About.
   output, credential helper output, full prompt/response bodies. Translation
   text is not logged at info level (debug only, opt-in).
 - **No telemetry.** The only network traffic is: git/gh to GitHub, OpenRouter
-  (only when the user runs an AI action), and update checks (only when the user
+  (only when the user runs an AI action, saves a key or opens a model list),
+  and update checks (only when the user
   asks).
 - The docs site has a page explaining what is sent to OpenRouter (keys, values,
   context, glossary) (§23).

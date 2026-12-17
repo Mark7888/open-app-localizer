@@ -40,6 +40,10 @@ const (
 	UnknownLanguage     Kind = "unknown_language"
 	LayoutMismatch      Kind = "layout_mismatch"
 	ProjectMissing      Kind = "project_missing"
+	// ReviewerRejected is an AI translation the reviewer still failed
+	// after the last round (SPEC §14.4). It does not block Apply: the
+	// user decides.
+	ReviewerRejected Kind = "reviewer_rejected"
 )
 
 // Problem is one entry of the problems panel.
@@ -88,7 +92,7 @@ func (b *builder) add(p Problem) {
 	default:
 		p.Level = Warning
 	}
-	p.Blocks = p.Kind != UnknownLanguage && p.Kind != LayoutMismatch
+	p.Blocks = p.Kind != UnknownLanguage && p.Kind != LayoutMismatch && p.Kind != ReviewerRejected
 	b.out = append(b.out, p)
 }
 
@@ -109,6 +113,18 @@ func Check(m *snapshot.Model) []Problem {
 		}
 	}
 	return b.out
+}
+
+// Rejected is the problem for a token the AI reviewer rejected (SPEC
+// §14.4); reason is the reviewer's.
+func Rejected(lang, ns, file string, p i18n.Path, reason string) Problem {
+	b := &builder{}
+	msg := fmt.Sprintf("Reviewer rejected %s.", p.Dotted())
+	if reason != "" {
+		msg = fmt.Sprintf("Reviewer rejected %s: %s", p.Dotted(), reason)
+	}
+	b.add(Problem{Kind: ReviewerRejected, Lang: lang, NS: ns, File: file, Token: p.ID(), Key: p.Dotted(), Message: msg})
+	return b.out[0]
 }
 
 // Missing is the problem for a project whose folder is gone (SPEC §8.6).

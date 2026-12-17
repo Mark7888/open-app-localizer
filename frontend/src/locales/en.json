@@ -63,7 +63,10 @@
     "title": "Welcome to Open App Localizer",
     "intro": "Open App Localizer keeps the i18next translation files of a GitHub repository in sync with a primary language. First, check that the tools it needs are installed.",
     "continue": "Continue",
-    "notReady": "Fix the items above, then press Check again."
+    "notReady": "Fix the items above, then press Check again.",
+    "keyTitle": "OpenRouter API key (optional)",
+    "keyIntro": "Open App Localizer can translate and review with AI through OpenRouter, using your own API key. You can skip this and add a key later in Settings.",
+    "keySkip": "No key yet? Continue without one and add it later in Settings."
   },
   "repos": {
     "title": "Repositories",
@@ -410,7 +413,9 @@
       "search": "Find a language or type a code",
       "useCode": "Add {{code}}",
       "none": "No language matches. Type a code like pt-BR or zh-Hant to add it.",
-      "button": "Add"
+      "button": "Add",
+      "translate": "Translate everything with AI after adding it",
+      "translateNoKey": "Needs an OpenRouter API key (Settings → AI)."
     },
     "remove": {
       "title": "Remove {{name}}?",
@@ -452,7 +457,11 @@
       "approveAll": "Approve all",
       "revertAll": "Revert all",
       "forLanguage": "for {{name}}",
-      "unknownHint": "Keys the primary language does not have can only be deleted."
+      "unknownHint": "Keys the primary language does not have can only be deleted.",
+      "aiReview": "AI review",
+      "aiReviewTitle": "Let the reviewer model check every change against the primary and flag likely mistakes",
+      "fix": "Fix with AI",
+      "fixTitle": "Translate the flagged values again with the reviewer's feedback"
     },
     "step2": {
       "intro": "Keys were removed from the primary language and others were added with the same or a similar value. Confirm the renames: the translations move to the new keys.",
@@ -479,7 +488,6 @@
       "key": "Key",
       "manual": "Manual",
       "automatic": "Automatic (AI)",
-      "automaticSoon": "Automatic translation with AI is not available yet.",
       "allManual": "All manual",
       "allAutomatic": "All automatic",
       "start": "Start translating",
@@ -493,7 +501,10 @@
       "problems_one": "{{count}} problem blocks Apply.",
       "problems_other": "{{count}} problems block Apply.",
       "showProblems": "Show problems",
-      "fill": "Fill in the missing values in the editor, then approve them."
+      "fill": "Fill in the missing values in the editor, then approve them.",
+      "automaticNoKey": "Automatic translation needs an OpenRouter API key. Add one in Settings → AI.",
+      "translateMissing": "Translate missing with AI",
+      "translateMissingTitle": "Translate every missing value of the open language with AI"
     },
     "done": "Everything is approved. Apply commits the project's files."
   },
@@ -540,5 +551,165 @@
     "settings": "Settings",
     "nextLanguage": "Next language",
     "previousLanguage": "Previous language"
+  },
+  "ai": {
+    "noKey": "Add an OpenRouter API key in Settings → AI to use AI.",
+    "key": {
+      "title": "OpenRouter API key",
+      "intro": "AI translation and review run through OpenRouter with your own API key. The key is kept in the system keychain, never in a file or a log.",
+      "label": "API key",
+      "placeholder": "sk-or-…",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "remove": "Remove key",
+      "set": "A key is saved.",
+      "notSet": "No key is saved: AI actions are turned off until you add one.",
+      "replace": "Enter a new key to replace it.",
+      "keychain": "The key cannot be saved in the system keychain: {{error}}. Everything else works without AI.",
+      "saved": "The key works and is saved.",
+      "getKey": "Get a key at openrouter.ai"
+    },
+    "settings": {
+      "title": "AI",
+      "translator": "Translator model",
+      "translatorHelp": "Translates, and fixes translations with the reviewer's feedback.",
+      "reviewer": "Reviewer model",
+      "reviewerHelp": "Reviews translations and language edits.",
+      "maxRounds": "Max rounds",
+      "maxRoundsHelp": "How often a translation the reviewer fails goes back to the translator (1–10).",
+      "advanced": "Advanced",
+      "temperature": "Temperature",
+      "maxTokens": "Max output tokens",
+      "modelDefault": "Model default",
+      "reasoning": "Reasoning effort",
+      "reasoningHelp": "Sent only to models that support reasoning.",
+      "effort": {
+        "none": "None",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "providerOrder": "Preferred providers",
+      "providerOrderHelp": "OpenRouter provider slugs, comma-separated, tried in this order (for example openai, anthropic).",
+      "fallbacks": "Allow other providers when these are unavailable",
+      "sort": "Prefer providers by",
+      "sortOptions": {
+        "price": "Price",
+        "throughput": "Throughput",
+        "latency": "Latency"
+      },
+      "denyData": "Only use providers that do not store or train on prompts"
+    },
+    "models": {
+      "search": "Search models",
+      "loading": "Loading models…",
+      "error": "The model list could not be loaded: {{error}}",
+      "refresh": "Refresh list",
+      "none": "No model chosen",
+      "noMatch": "No model matches.",
+      "price": "{{input}} in · {{output}} out per 1M tokens",
+      "context": "{{count}}k context",
+      "choose": "Choose…",
+      "useGlobal": "Use global",
+      "unknown": "{{model}} (not in OpenRouter's list)"
+    },
+    "repo": {
+      "title": "AI for this repository",
+      "intro": "Overrides apply to every project of this repository. They are stored in .openapplocalizer.json and committed with the next Apply, so everyone working on the repository uses them.",
+      "global": "Global: {{value}}",
+      "override": "Override",
+      "overrideAdvanced": "Override the Advanced options",
+      "reset": "Reset to global",
+      "unreadable": "The ai settings in .openapplocalizer.json cannot be read, so the global settings apply: {{error}}",
+      "context": "Project context",
+      "contextHelp": "What the app is, its audience and tone, and style rules per language (for example du or Sie in German, tu or vous in French). Sent with every AI request. Kept on this computer only, not committed.",
+      "contextPlaceholder": "A budgeting app for students. Friendly and short. German: use du.",
+      "glossary": "Glossary",
+      "glossaryHelp": "Terms that are never translated, or always translated the same way. Only the terms that appear in a request's text are sent with it.",
+      "term": "Term",
+      "neverTranslate": "Never translate",
+      "translationIn": "In {{name}}",
+      "note": "Note for the model",
+      "addTerm": "Add term",
+      "removeTerm": "Remove {{term}}",
+      "save": "Save context and glossary",
+      "saved": "Saved."
+    },
+    "actions": {
+      "translate": "Translate with AI",
+      "review": "Review with AI",
+      "retry": "Retry",
+      "retryAll": "Retry all failed",
+      "history": "AI history"
+    },
+    "status": {
+      "passed": "AI passed",
+      "minor": "AI: minor issues",
+      "rejected": "Reviewer rejected",
+      "failed": "AI failed"
+    },
+    "kind": {
+      "translate": "translation",
+      "review": "review",
+      "fix": "fix"
+    },
+    "estimate": {
+      "title": "Start the AI {{kind}}?",
+      "tokens_one": "{{count}} value in {{languages}}.",
+      "tokens_other": "{{count}} values in {{languages}}.",
+      "models": "Translator: {{translator}} · Reviewer: {{reviewer}} · up to {{rounds}} rounds",
+      "reviewModel": "Reviewer: {{reviewer}}",
+      "range": "Estimated cost: between {{min}} and {{max}}.",
+      "single": "Estimated cost: about {{min}}.",
+      "unknown": "The models' prices are not known, so the cost cannot be estimated and the run has no spending cap.",
+      "cap": "The run pauses and asks before it spends more than {{cap}}.",
+      "approval": "The results are written to the files and need your approval, like manual edits.",
+      "start": "Start",
+      "estimating": "Working out the cost…"
+    },
+    "progress": {
+      "title": "AI {{kind}}",
+      "translating": "Translating",
+      "reviewing": "Reviewing",
+      "round": "round {{round}} of {{max}}",
+      "model": "Model: {{model}}",
+      "cost": "Cost: {{cost}}",
+      "costAtLeast": "Cost: at least {{cost}}",
+      "overall": "{{done}} of {{tokens}} values",
+      "language": "{{name}}: {{done}} of {{tokens}}",
+      "cancel": "Cancel",
+      "finished": "Finished.",
+      "cancelled": "Cancelled. Finished chunks are kept.",
+      "stopped": "Stopped: {{error}}",
+      "summary": "{{passed}} passed · {{minor}} minor issues · {{rejected}} rejected · {{failed}} failed",
+      "paused": "Paused at the spending cap."
+    },
+    "cap": {
+      "title": "Spending cap reached",
+      "body": "This run has spent {{spent}}, three times the maximum estimate. About {{left}}% of the work is left.",
+      "rest": "Estimated cost of the rest: between {{min}} and {{max}}.",
+      "continue": "Continue",
+      "stop": "Stop"
+    },
+    "history": {
+      "title": "AI history of {{key}}",
+      "loading": "Loading…",
+      "round": "Round {{round}}",
+      "role": {
+        "translator": "Translator",
+        "reviewer": "Reviewer",
+        "check": "Code check"
+      },
+      "input": "Sent with the request",
+      "output": "Translation",
+      "pass": "Pass",
+      "fail": "Fail ({{severity}})",
+      "suggested": "Suggested fix: {{fix}}",
+      "usage_one": "{{prompt}} prompt + {{completion}} output tokens · {{cost}} for the request ({{count}} key)",
+      "usage_other": "{{prompt}} prompt + {{completion}} output tokens · {{cost}} for the request ({{count}} keys)",
+      "costUnknown": "cost unknown",
+      "error": "Error: {{error}}"
+    }
   }
 }

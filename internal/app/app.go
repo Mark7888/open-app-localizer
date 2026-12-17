@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Mark7888/open-app-localizer/internal/ai"
 	"github.com/Mark7888/open-app-localizer/internal/config"
 	"github.com/Mark7888/open-app-localizer/internal/github"
 	"github.com/Mark7888/open-app-localizer/internal/tools"
@@ -48,6 +49,12 @@ type Deps struct {
 	// AllowLocalUpdates lets a development build install updates
 	// (OAL_UPDATE_ALLOW_LOCAL=1).
 	AllowLocalUpdates bool
+	// NewAIClient makes the OpenRouter client for an API key. Nil means
+	// ai.NewOpenRouter; tests use a fake (SPEC §14.1).
+	NewAIClient func(key string) ai.Client
+	// AISleep waits between retries of an AI request (SPEC §14.10). Nil
+	// means a timer; tests return at once.
+	AISleep func(ctx context.Context, d time.Duration) error
 }
 
 // App owns the services and their shared lifetime.
@@ -57,6 +64,7 @@ type App struct {
 	Repos    *Repos
 	Session  *Session
 	Editor   *Editor
+	AI       *AI
 	Updates  *Updates
 
 	// base is the app's lifetime: every call the frontend makes derives its
@@ -105,6 +113,7 @@ func New(d Deps) (*App, error) {
 	reposMu := &sync.Mutex{}
 	a.Session = &Session{app: a, d: d, reposMu: reposMu}
 	a.Editor = &Editor{s: a.Session}
+	a.AI = &AI{s: a.Session, d: d}
 	a.Repos = &Repos{app: a, d: d, gh: github.NewClient(gh), mu: reposMu}
 	a.Updates = updates
 
@@ -124,7 +133,7 @@ func (a *App) Shutdown() {
 
 // Bind is what main hands to Wails to generate bindings for.
 func (a *App) Bind() []any {
-	return []any{a.System, a.Settings, a.Repos, a.Session, a.Editor, a.Updates}
+	return []any{a.System, a.Settings, a.Repos, a.Session, a.Editor, a.AI, a.Updates}
 }
 
 // call returns a context for one frontend call, bounded by timeout.

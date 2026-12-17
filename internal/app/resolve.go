@@ -19,8 +19,6 @@ import (
 
 // Errors of the resolve flow and Apply.
 var (
-	// ErrNoAI is the automatic mode before AI translation exists.
-	ErrNoAI = errors.New("automatic translation is not available yet; choose Manual")
 	// ErrUnfinished is Apply while the project has unfinished work (SPEC
 	// §10.6): nothing unfinished is committed.
 	ErrUnfinished = errors.New("the project has unfinished work; finish every step first")
@@ -208,16 +206,17 @@ type ModeChoice struct {
 
 // StartTranslations takes the step 4 mode choices (SPEC §12.5): it
 // approves the chosen primary tokens and sets them to null in every other
-// language, to fill in by hand (Manual) or by AI (Automatic, not
-// available yet).
+// language, to fill in by hand (Manual) or by AI (Automatic: AI.Start
+// with the automatic choices does this and then translates).
 func (e *Editor) StartTranslations(choices []ModeChoice) (EditorOverview, error) {
+	return e.startTranslations(choices)
+}
+
+func (e *Editor) startTranslations(choices []ModeChoice) (EditorOverview, error) {
 	var refs []snapshot.Ref
 	seen := map[string]bool{}
 	for _, c := range choices {
-		if c.Mode == ModeAutomatic {
-			return EditorOverview{}, ErrNoAI
-		}
-		if c.Mode != ModeManual {
+		if c.Mode != ModeManual && c.Mode != ModeAutomatic {
 			return EditorOverview{}, fmt.Errorf("unknown translation mode %q", c.Mode)
 		}
 		if k := c.NS + "\x00" + c.Path; !seen[k] {

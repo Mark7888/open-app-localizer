@@ -285,8 +285,7 @@ reaches the logs. Tag `v1.0.0`.
    came from step 4" from step 1, but disk state does not record where a `null`
    came from. Plan: every `null` is step-4 work, and step 1 only shows non-null
    differences and deletions. This should be written into SPEC §12.2 in phase 4.
-5. **Key validation call (§5).** Which OpenRouter endpoint counts as "cheap"
-   (e.g. the key-info endpoint, which costs nothing) is decided in phase 5 and
-   recorded in the spec.
+5. **Key validation call (§5).** Settled in phase 5: `GET /api/v1/key`,
+   which costs nothing, recorded in SPEC §5.
 6. **Integration and E2E tests** stay out of v1 (§24). The fake-runner unit
    tests in phases 1–2 and 4 are the safety net for git behaviour until then.

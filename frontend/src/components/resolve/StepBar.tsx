@@ -1,9 +1,20 @@
 import { Badge, Box, Button, Code, HStack, NativeSelect, Stack, Table, Text } from "@chakra-ui/react";
-import { Check, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, RotateCcw, ShieldCheck, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Mode, RenamePair, RenameRow, ResolveState } from "../../api";
+import type { Mode, ModeChoice, RenamePair, RenameRow, ResolveState } from "../../api";
+import { useAIEnabled, useAIRunning, useAIStore } from "../../stores/aiStore";
 import { useEditorStore } from "../../stores/editorStore";
+
+/** Whether AI buttons work now, and the tooltip when they do not (SPEC §14.12). */
+function useAIButton(): { disabled: boolean; title?: string } {
+  const { t } = useTranslation();
+  const enabled = useAIEnabled();
+  const running = useAIRunning();
+  const estimating = useAIStore((s) => s.estimating);
+  if (!enabled) return { disabled: true, title: t("ai.noKey") };
+  return { disabled: running || estimating };
+}
 
 /** How tall a step's list may grow before it scrolls, so the editor stays in view. */
 const LIST_MAX_H = "38vh";
@@ -30,8 +41,13 @@ function Step1({ resolve }: { resolve: ResolveState }) {
   const select = useEditorStore((s) => s.selectLanguage);
   const approveAll = useEditorStore((s) => s.approveAll);
   const revertAll = useEditorStore((s) => s.revertAll);
+  const request = useAIStore((s) => s.request);
+  const aiButton = useAIButton();
   const nameOf = (code: string) => overview?.languages.find((l) => l.code === code)?.name ?? code;
   const here = resolve.changes.some((c) => c.lang === lang);
+  const changed = resolve.changes.map((c) => c.lang);
+  // Tokens of these languages the reviewer failed: Fix with AI sends them back to the translator.
+  const flagged = [...new Set((overview?.ai ?? []).filter((b) => changed.includes(b.lang) && (b.status === "rejected" || b.status === "minor")).map((b) => b.lang))];
   return (
     <Stack gap="2">
       <Text fontSize="sm">{t("resolve.step1.intro")}</Text>
@@ -42,6 +58,20 @@ function Step1({ resolve }: { resolve: ResolveState }) {
           </Button>
         ))}
         <Box flex="1" />
+        <Button size="xs" variant="outline" {...aiButton} title={aiButton.title ?? t("resolve.step1.aiReviewTitle")} onClick={() => void request({ kind: "review", changes: changed })}>
+          <ShieldCheck size={14} />
+          {t("resolve.step1.aiReview")}
+        </Button>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={aiButton.disabled || flagged.length === 0}
+          title={aiButton.title ?? t("resolve.step1.fixTitle")}
+          onClick={() => void request({ kind: "fix", rejected: flagged })}
+        >
+          <Wand2 size={14} />
+          {t("resolve.step1.fix")}
+        </Button>
         <Button size="xs" colorPalette="green" disabled={!here} onClick={() => void approveAll(lang)}>
           <Check size={14} />
           {t("resolve.step1.approveAll")} {here && t("resolve.step1.forLanguage", { name: nameOf(lang) })}
@@ -237,15 +267,16 @@ function Deletions({ resolve, namespaced }: { resolve: ResolveState; namespaced:
   );
 }
 
-/** A mode picker; Automatic needs AI, which is not available yet. */
+/** A mode picker; Automatic needs an OpenRouter key (SPEC §14.12). */
 function ModeSelect({ value, label, onChange }: { value: Mode | ""; label: string; onChange: (m: Mode) => void }) {
   const { t } = useTranslation();
+  const enabled = useAIEnabled();
   return (
     <NativeSelect.Root size="xs" minW="28">
       <NativeSelect.Field aria-label={label} value={value} onChange={(e) => onChange(e.target.value as Mode)}>
         {value === "" && <option value="">—</option>}
         <option value="manual">{t("resolve.step4.manual")}</option>
-        <option value="automatic" disabled title={t("resolve.step4.automaticSoon")}>
+        <option value="automatic" disabled={!enabled} title={enabled ? undefined : t("resolve.step4.automaticNoKey")}>
           {t("resolve.step4.automatic")}
         </option>
       </NativeSelect.Field>
@@ -259,6 +290,8 @@ export function ModeGrid({ resolve, namespaced }: { resolve: ResolveState; names
   const { t } = useTranslation();
   const overview = useEditorStore((s) => s.overview);
   const start = useEditorStore((s) => s.startTranslations);
+  const request = useAIStore((s) => s.request);
+  const aiButton = useAIButton();
   const langs = (overview?.languages ?? []).filter((l) => !l.primary);
   const [modes, setModes] = useState<Record<string, Mode>>({});
   const cellKey = (ns: string, path: string, lang: string) => `${ns}\u0000${path}\u0000${lang}`;
@@ -274,12 +307,18 @@ export function ModeGrid({ resolve, namespaced }: { resolve: ResolveState; names
     setModes(next);
   };
   const submit = () => {
-    const choices = resolve.translations.flatMap((tok) =>
+    const choices: ModeChoice[] = resolve.translations.flatMap((tok) =>
       langs.length > 0
         ? langs.map((l) => ({ ns: tok.ns, path: tok.path, lang: l.code, mode: modeOf(tok.ns, tok.path, l.code) }))
         : [{ ns: tok.ns, path: tok.path, lang: "", mode: "manual" as Mode }],
     );
-    void start(choices);
+    const manual = choices.filter((c) => c.mode === "manual");
+    const automatic = choices.filter((c) => c.mode === "automatic");
+    void (async () => {
+      if (manual.length > 0) await start(manual);
+      // Automatic tokens are approved and nulled by the run itself, once its cost is confirmed (SPEC §12.5, §14.9).
+      if (automatic.length > 0) await request({ kind: "translate", choices: automatic });
+    })();
   };
   return (
     <Stack gap="2">
@@ -290,7 +329,8 @@ export function ModeGrid({ resolve, namespaced }: { resolve: ResolveState; names
         <Button size="xs" variant="outline" onClick={() => setAll("manual")}>
           {t("resolve.step4.allManual")}
         </Button>
-        <Button size="xs" variant="outline" disabled title={t("resolve.step4.automaticSoon")}>
+        <Button size="xs" variant="outline" disabled={aiButton.disabled} title={aiButton.title} onClick={() => setAll("automatic")}>
+          <Sparkles size={14} />
           {t("resolve.step4.allAutomatic")}
         </Button>
         <Button size="xs" colorPalette="blue" onClick={submit}>
@@ -356,6 +396,8 @@ function FillIn({ resolve }: { resolve: ResolveState }) {
   const approveAll = useEditorStore((s) => s.approveAll);
   const revertAll = useEditorStore((s) => s.revertAll);
   const setProblemsOpen = useEditorStore((s) => s.setProblemsOpen);
+  const request = useAIStore((s) => s.request);
+  const aiButton = useAIButton();
   const translation = !!lang && lang !== primary;
   return (
     <Stack gap="2">
@@ -367,6 +409,18 @@ function FillIn({ resolve }: { resolve: ResolveState }) {
             <Button size="xs" variant="outline" onClick={() => showOnly("missing")}>
               {t("resolve.step4.showMissing")}
             </Button>
+            {translation && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={aiButton.disabled}
+                title={aiButton.title ?? t("resolve.step4.translateMissingTitle")}
+                onClick={() => void request({ kind: "translate", missing: [lang] })}
+              >
+                <Sparkles size={14} />
+                {t("resolve.step4.translateMissing")}
+              </Button>
+            )}
             {resolve.absent > 0 && (
               <Button size="xs" variant="outline" title={t("resolve.step4.addMissingTitle")} onClick={() => void addMissing()}>
                 {t("resolve.step4.addMissing")}

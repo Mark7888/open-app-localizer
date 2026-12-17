@@ -1,7 +1,8 @@
-import { Box, Button, Input, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Checkbox, Input, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, errorMessage, type KnownLanguage, type LanguageEntry } from "../../api";
+import { useAIEnabled, useAIStore } from "../../stores/aiStore";
 import { useEditorStore } from "../../stores/editorStore";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Modal } from "../repo/Modal";
@@ -12,7 +13,11 @@ const MAX_SHOWN = 200;
 /** Looks like a BCP 47 code someone typed (Go checks it properly). */
 const codeLike = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
-/** Add language: a searchable list of codes with English names, or any typed code (SPEC §10.8). */
+/**
+ * Add language: a searchable list of codes with English names, or any typed
+ * code (SPEC §10.8), optionally translated with AI once it exists (SPEC
+ * §14.11).
+ */
 export function AddLanguageDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const add = useEditorStore((s) => s.addLanguage);
@@ -20,6 +25,9 @@ export function AddLanguageDialog({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const aiEnabled = useAIEnabled();
+  const request = useAIStore((s) => s.request);
+  const [translate, setTranslate] = useState(false);
 
   useEffect(() => {
     api.editor
@@ -41,8 +49,12 @@ export function AddLanguageDialog({ onClose }: { onClose: () => void }) {
     setError("");
     const ok = await add(code);
     setBusy(false);
-    if (ok) onClose();
-    else setError(useEditorStore.getState().error);
+    if (!ok) {
+      setError(useEditorStore.getState().error);
+      return;
+    }
+    onClose();
+    if (translate && aiEnabled) void request({ kind: "translate", missing: [code] });
   };
 
   return (
@@ -58,6 +70,19 @@ export function AddLanguageDialog({ onClose }: { onClose: () => void }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <Checkbox.Root checked={translate && aiEnabled} disabled={!aiEnabled} onCheckedChange={(e) => setTranslate(e.checked === true)}>
+          <Checkbox.HiddenInput />
+          <Checkbox.Control />
+          <Checkbox.Label>
+            {t("editor.add.translate")}
+            {!aiEnabled && (
+              <Text as="span" color="fg.muted" fontSize="xs">
+                {" "}
+                {t("editor.add.translateNoKey")}
+              </Text>
+            )}
+          </Checkbox.Label>
+        </Checkbox.Root>
         {error && (
           <Text color="fg.error" fontSize="sm" data-testid="add-language-error">
             {error}

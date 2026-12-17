@@ -1,0 +1,177 @@
+---
+title: AI translation and review
+description: Translate and review with models you choose through OpenRouter, see what it costs, and keep control of every result.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Open App Localizer can translate and review with large language models
+through [OpenRouter](https://openrouter.ai/), using your own API key. AI
+replaces manual work wherever there is some: everything it writes lands in
+your files as an ordinary change that **you approve** before Apply, exactly
+like a value you typed yourself.
+
+<Aside>
+  AI is optional. Without a key every AI button is off, with a tooltip that
+  points to Settings, and everything else works by hand.
+</Aside>
+
+## Set it up
+
+<Steps>
+
+1. **Get an OpenRouter API key** at [openrouter.ai/keys](https://openrouter.ai/keys)
+   and add credits to the account.
+
+2. **Add the key** on the first-run screen, or later in **Settings → AI**.
+   **Check and save** checks the key with a call that costs nothing, then
+   stores it in your system's keychain (Keychain on macOS, Credential
+   Manager on Windows, the Secret Service on Linux). It is never written to a
+   file or a log. **Remove key** deletes it again.
+
+3. **Choose two models** in **Settings → AI**:
+   - the **Translator** translates, and fixes translations using the
+     reviewer's feedback;
+   - the **Reviewer** checks translations and edits made in other languages.
+
+   The model lists show OpenRouter's models that support structured output,
+   with their price per million input and output tokens and their context
+   size. Type to search; **Refresh list** fetches it again.
+
+</Steps>
+
+<Aside type="caution">
+  On Linux without a Secret Service (for example a desktop without GNOME
+  Keyring or KWallet), the key cannot be stored. Settings says so, and the
+  app works without AI.
+</Aside>
+
+### Advanced options
+
+Each model has an **Advanced** section. Empty fields keep the model's own
+defaults.
+
+| Option | What it does |
+|---|---|
+| Temperature | Lower is more literal and repeatable, higher more varied (0–2). |
+| Max output tokens | Caps the length of one answer. Too low a cap makes long batches fail. |
+| Reasoning effort | None to High. Sent only to models that support reasoning. |
+| Preferred providers | OpenRouter provider names, comma-separated, tried in order. |
+| Allow other providers | Off keeps requests on the preferred providers only. |
+| Prefer providers by | Price, throughput or latency. |
+| Only providers that do not store or train on prompts | Leaves out providers that keep your texts. |
+
+Requests always ask for providers that support every parameter sent, so the
+structured output is never silently ignored.
+
+**Max rounds** (default 3) is how often a translation the reviewer fails goes
+back to the translator.
+
+### Per repository
+
+In a repository's settings (the gear in its top bar), **AI for this
+repository** overrides the models, their Advanced options and the max rounds
+for every project of that repository. Overrides are written to
+[`.openapplocalizer.json`](/open-app-localizer/reference/config-file/#ai-overrides)
+and committed with the next Apply, so everyone working on the repository uses
+the same models. **Reset to global** removes them.
+
+### Project context and glossary
+
+Also in the repository's settings, and kept **on your computer only**:
+
+- **Project context:** what the app is, its audience and tone, and style
+  rules per language (du or Sie in German, tu or vous in French, tegező or
+  magázó in Hungarian). It is sent with every request.
+- **Glossary:** terms that are never translated (your product's name) or
+  always translated the same way, per language, with an optional note. Only
+  the terms that appear in a request's text are sent with it.
+
+## How a translation is made
+
+Each value goes through a **translate → review loop**:
+
+1. The translator writes a translation.
+2. Code checks run first: the translation must not be empty and must keep
+   every placeholder of the source (`{{name}}`, `$t(key)`, tags like
+   `<1></1>`). A failed check counts as a failed round, with the check's
+   message as feedback.
+3. The reviewer judges it: **pass** or **fail**, **minor** or **major**, with
+   a reason and a suggested fix.
+4. A pass, or a fail with minor severity, ends the loop. A major fail goes
+   back to the translator with the review, up to the max rounds.
+5. A translation still failed after the last round is written with a
+   **Reviewer rejected** mark and the reviewer's notes.
+
+The models see, for every value: its key, the neighbouring keys and their
+values, the old source and old translation when the source changed (so
+existing wording is kept where it fits), the project context, the matching
+glossary terms, and for a plural form every source form, the form to write
+and example numbers for it. Values are sent in batches of up to 50 keys per
+language, one language after another. Each finished batch is written to your
+files at once.
+
+## Where AI can help
+
+| Where | What it does |
+|---|---|
+| [Step 1](/open-app-localizer/review/language-changes/#review-with-ai) | **AI review** checks every edit made in other languages against the primary language. **Fix with AI** then sends the flagged values back to the translator with the reviewer's feedback. |
+| [Step 4](/open-app-localizer/review/translations/#automatic-translation) | **Automatic (AI)** translates the keys you choose. **Translate missing with AI** fills in every missing value of the open language. |
+| Any value | The ✨ **Translate with AI** and 🛡 **Review with AI** buttons on a value, also outside the review steps, for example to redo one bad translation. |
+| [Add language](/open-app-localizer/guides/languages/#add-a-language) | **Translate everything with AI after adding it** fills in the whole new language. |
+
+Rename detection never uses AI.
+
+## Costs
+
+![The cost confirmation before a run](../../../assets/screenshots/ai-estimate.webp)
+
+Before a run starts, a confirmation shows how many values it covers, the
+models and an **estimated cost** as a range: the low end is one round
+(translate and review) for every value, the high end every round. You choose
+**Start** or **Cancel**.
+
+While it runs, a panel under the step bar shows the overall and per-language
+progress, the current model and round, and the **cost so far**, taken from
+OpenRouter's usage data. **Cancel** stops the run; the batches already
+written stay.
+
+The run has a **spending cap** of three times the high estimate. If it gets
+there, it pauses and shows what it spent, how much of the work is left and a
+new estimate for the rest: **Continue** raises the cap, **Stop** ends the
+run. When a model's price is unknown, the cost cannot be estimated and the
+run has no cap; the confirmation says so.
+
+## Results
+
+![A run in progress, with AI badges on the translated values](../../../assets/screenshots/ai-run.webp)
+
+Every value an AI run touched gets an **AI** badge: green when the reviewer
+passed it, yellow for minor issues, red when the reviewer rejected it, grey
+when it failed. Click the badge for its **history**: every round, what was
+sent for that value, each translation, each verdict with its reason and
+suggested fix, the models, token counts and the cost of each request. The
+history is kept until Apply.
+
+**Reviewer rejected** values are also listed in the
+[problems panel](/open-app-localizer/reference/problems/). They do not block
+Apply: you decide. Edit the value, approve it as it is, or run Translate with
+AI again.
+
+A value you edit while a run is working on it keeps your edit: the run does
+not overwrite it.
+
+## When something goes wrong
+
+- **A request fails** (a network error, an invalid or incomplete answer): it
+  is retried three times after 1, 2 and 4 seconds. If it still fails, its
+  values are marked **failed** with the error. **Retry** on a value's badge,
+  or **Retry all failed** in the run's panel, tries again.
+- **The model cannot be used** (it does not exist, the key is wrong, there
+  are no credits, the model rejects the request): the run stops at once and
+  says which model and why. There is no fallback model.
+- **The project or branch changes** during a run: the run stops, so its
+  results never land in the wrong place.
+
+See [Privacy](/open-app-localizer/reference/privacy/#what-is-sent-to-openrouter)
+for exactly what is sent to OpenRouter.

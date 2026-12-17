@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { ProjectInfo, RepoState } from "../../api";
 import { useAppStore } from "../../stores/appStore";
 import { useRepoStore } from "../../stores/repoStore";
+import { RepoAISettings } from "../ai/RepoAISettings";
 import { ClonePath } from "./ClonePath";
 import { EditProjectDialog, RelocateProjectDialog, RemoveProjectDialog } from "./ProjectDialogs";
 import { ProjectSetup } from "./ProjectSetup";
@@ -12,7 +13,7 @@ import { RemoveRepoDialog } from "./RemoveRepoDialog";
 
 type Editing = { kind: "edit" | "remove" | "relocate"; project: ProjectInfo } | null;
 
-/** Repo settings: projects and the clone (SPEC §18.2). AI overrides, context and glossary arrive with AI. */
+/** Repo settings (SPEC §18.2): projects, AI overrides, project context and glossary, and the clone. */
 export function RepoSettings({ state }: { state: RepoState }) {
   const { t } = useTranslation();
   const setState = useRepoStore((s) => s.setState);
@@ -95,6 +96,8 @@ export function RepoSettings({ state }: { state: RepoState }) {
             </>
           )}
         </Stack>
+
+        {state.config.projects.length > 0 && <RepoAISettings state={state} />}
 
         <Stack gap="3" as="section">
           <Heading size="lg" as="h2">

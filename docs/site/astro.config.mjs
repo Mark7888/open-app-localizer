@@ -49,6 +49,7 @@ export default defineConfig({
 						'guides/branches-and-pulling',
 						'guides/the-editor',
 						'guides/languages',
+						'guides/ai',
 						'guides/settings',
 						'guides/troubleshooting',
 					],

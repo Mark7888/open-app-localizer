@@ -139,11 +139,12 @@ describe("step 3", () => {
 });
 
 describe("step 4", () => {
-  it("starts manual translation for every token and language; automatic is not offered yet", async () => {
+  it("starts manual translation for every token and language; automatic needs a key", async () => {
+    api.ai.keyStatus.mockResolvedValue({ set: false } as never);
     const translations = [{ ns: "", path: "title", key: "title", value: "Hello", state: "changed", previous: "Hi" }];
     api.editor.overview.mockResolvedValue(editorOverview({ resolve: resolveState({ current: 4, translations: translations as never }) }));
     await renderEditor();
-    expect(screen.getByRole("button", { name: "All automatic" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "All automatic" })).toBeDisabled());
     expect(within(screen.getByTestId("translation-row")).getByRole("option", { name: "Automatic (AI)" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Start translating" }));
     expect(api.editor.startTranslations).toHaveBeenCalledWith([{ ns: "", path: "title", lang: "de", mode: "manual" }]);
