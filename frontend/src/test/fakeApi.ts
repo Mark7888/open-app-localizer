@@ -1,5 +1,22 @@
 import { vi } from "vitest";
-import type { DepReport, Folder, Loss, RepoList, RepoState, Settings, SwitchResult, UpdateView } from "../api";
+import type {
+  DepReport,
+  EditorChange,
+  EditorOverview,
+  EditorView,
+  Folder,
+  KnownLanguage,
+  LanguageEntry,
+  Loss,
+  Problem,
+  RepoList,
+  RepoState,
+  Row,
+  Settings,
+  SwitchResult,
+  UIState,
+  UpdateView,
+} from "../api";
 
 /** Builders for the values the Go side returns. Wails models are classes, but plain objects of the same shape do. */
 export const ok: DepReport = {
@@ -82,10 +99,100 @@ export function repoState(over: Partial<RepoState> = {}): RepoState {
 
 export const noLoss: Loss = { commits: [], changes: [] } as unknown as Loss;
 
+const SEP = "\u001f";
+const NS_SEP = "\u001e";
+
+/** A token or node row; path is the key's parts, ns the namespace ("" in a flat project). */
+export function row(over: Omit<Partial<Row>, "path"> & { path: string[] }): Row {
+  const { path, ...rest } = over;
+  const ns = rest.ns ?? "";
+  const id = ns + NS_SEP + path.join(SEP);
+  const parentPath = path.slice(0, -1);
+  return {
+    id,
+    parent: parentPath.length ? ns + NS_SEP + parentPath.join(SEP) : "",
+    depth: path.length - 1,
+    kind: "token",
+    ns,
+    path: path.join(SEP),
+    key: path[path.length - 1] ?? "",
+    dotted: path.join("."),
+    plural: "",
+    leftProblems: [],
+    rightProblems: [],
+    ...rest,
+  } as Row;
+}
+
+export function language(over: Partial<LanguageEntry> & { code: string }): LanguageEntry {
+  return {
+    name: over.code,
+    file: `${over.code}.json`,
+    primary: false,
+    counts: { added: 0, changed: 0, deleted: 0, missing: 0 },
+    errors: 0,
+    warnings: 0,
+    ...over,
+  } as LanguageEntry;
+}
+
+/** English primary and German, with a changed, a missing and a nested key. */
+export function editorOverview(over: Partial<EditorOverview> = {}): EditorOverview {
+  return {
+    projectId: "p1",
+    languages: [
+      language({ code: "en", name: "English", primary: true, counts: { added: 0, changed: 1, deleted: 0, missing: 0 } }),
+      language({ code: "de", name: "German", counts: { added: 0, changed: 0, deleted: 0, missing: 1 }, warnings: 1 }),
+    ],
+    strays: [],
+    problems: [] as Problem[],
+    unfinished: true,
+    collision: false,
+    namespaced: false,
+    ui: { language: "", collapsed: [], filters: [], problemsOpen: false } as UIState,
+    ...over,
+  } as EditorOverview;
+}
+
+export function editorView(over: Partial<EditorView> = {}): EditorView {
+  return {
+    lang: "de",
+    primary: "en",
+    rows: [
+      row({
+        path: ["title"],
+        left: { kind: "string", value: "Hello", state: "changed", present: true, previous: "Hi" },
+        right: { kind: "string", value: "Hallo", state: "unchanged", present: true },
+      }),
+      row({
+        path: ["home"],
+        kind: "node",
+        left: { kind: "object", value: "", state: "unchanged", present: true },
+        right: { kind: "object", value: "", state: "unchanged", present: true },
+      }),
+      row({
+        path: ["home", "cta"],
+        left: { kind: "string", value: "Start", state: "unchanged", present: true },
+        right: { kind: "null", value: "", state: "missing", present: true },
+      }),
+      row({
+        path: ["extra"],
+        right: { kind: "string", value: "Extra", state: "unchanged", present: true },
+      }),
+    ],
+    leftFiles: [{ ns: "", rel: "locales/en.json", readOnly: false, error: "", exists: true }],
+    rightFiles: [{ ns: "", rel: "locales/de.json", readOnly: false, error: "", exists: true }],
+    ...over,
+  } as EditorView;
+}
+
 /** A fresh mock of the api object in src/api. */
 export function makeApi() {
   const listeners: ((s: RepoState) => void)[] = [];
+  const editorListeners: ((c: EditorChange) => void)[] = [];
   return {
+    /** Sends a change as Go's editor:changed event would. */
+    emitEditor: (c: EditorChange) => editorListeners.forEach((fn) => fn(c)),
     /** Sends a state as Go's repo:changed event would. */
     emitRepo: (s: RepoState) => listeners.forEach((fn) => fn(s)),
     system: {
@@ -151,6 +258,34 @@ export function makeApi() {
         listeners.push(fn);
         return () => {
           listeners.splice(listeners.indexOf(fn), 1);
+        };
+      }),
+    },
+    editor: {
+      overview: vi.fn(async () => editorOverview()),
+      view: vi.fn(async (lang: string) => editorView({ lang })),
+      setValue: vi.fn<(lang: string, ns: string, path: string, value: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      setMissing: vi.fn(async () => editorOverview()),
+      approve: vi.fn<(lang: string, ns: string, path: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      revert: vi.fn<(lang: string, ns: string, path: string) => Promise<EditorOverview>>(async () => editorOverview()),
+      knownLanguages: vi.fn(
+        async () =>
+          [
+            { code: "fr", name: "French" },
+            { code: "pt-BR", name: "Portuguese (Brazil)" },
+          ] as KnownLanguage[],
+      ),
+      addLanguage: vi.fn(async (code: string) =>
+        editorOverview({ languages: [...editorOverview().languages, language({ code, counts: { added: 0, changed: 0, deleted: 0, missing: 3 } })] }),
+      ),
+      languageFiles: vi.fn(async (code: string) => [`locales/${code}.json`, `locales/.oal/${code}.json`]),
+      removeLanguage: vi.fn(async () => editorOverview({ languages: editorOverview().languages.slice(0, 1) })),
+      useLiteralDots: vi.fn(async () => repoState()),
+      saveUI: vi.fn(async () => {}),
+      onChange: vi.fn((fn: (c: EditorChange) => void) => {
+        editorListeners.push(fn);
+        return () => {
+          editorListeners.splice(editorListeners.indexOf(fn), 1);
         };
       }),
     },

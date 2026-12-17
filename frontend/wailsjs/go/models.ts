@@ -92,6 +92,50 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class EditorOverview {
+	    projectId: string;
+	    languages: editor.LanguageEntry[];
+	    strays: editor.Stray[];
+	    problems: validate.Problem[];
+	    unfinished: boolean;
+	    collision: boolean;
+	    namespaced: boolean;
+	    ui: config.UIState;
+	
+	    static createFrom(source: any = {}) {
+	        return new EditorOverview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.languages = this.convertValues(source["languages"], editor.LanguageEntry);
+	        this.strays = this.convertValues(source["strays"], editor.Stray);
+	        this.problems = this.convertValues(source["problems"], validate.Problem);
+	        this.unfinished = source["unfinished"];
+	        this.collision = source["collision"];
+	        this.namespaced = source["namespaced"];
+	        this.ui = this.convertValues(source["ui"], config.UIState);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class RepoState {
 	    owner: string;
@@ -366,6 +410,7 @@ export namespace config {
 	    updateChannel: string;
 	    nightlyCommit?: string;
 	    firstRunDone: boolean;
+	    singleLineCells: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -378,7 +423,236 @@ export namespace config {
 	        this.updateChannel = source["updateChannel"];
 	        this.nightlyCommit = source["nightlyCommit"];
 	        this.firstRunDone = source["firstRunDone"];
+	        this.singleLineCells = source["singleLineCells"];
 	    }
+	}
+	export class UIState {
+	    language: string;
+	    collapsed: string[];
+	    filters: string[];
+	    problemsOpen: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new UIState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.language = source["language"];
+	        this.collapsed = source["collapsed"];
+	        this.filters = source["filters"];
+	        this.problemsOpen = source["problemsOpen"];
+	    }
+	}
+
+}
+
+export namespace editor {
+	
+	export class Cell {
+	    kind: string;
+	    value: string;
+	    state: string;
+	    present: boolean;
+	    previous?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Cell(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.value = source["value"];
+	        this.state = source["state"];
+	        this.present = source["present"];
+	        this.previous = source["previous"];
+	    }
+	}
+	export class FileInfo {
+	    ns: string;
+	    rel: string;
+	    readOnly: boolean;
+	    error: string;
+	    exists: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ns = source["ns"];
+	        this.rel = source["rel"];
+	        this.readOnly = source["readOnly"];
+	        this.error = source["error"];
+	        this.exists = source["exists"];
+	    }
+	}
+	export class LanguageEntry {
+	    code: string;
+	    name: string;
+	    file: string;
+	    primary: boolean;
+	    counts: snapshot.Counts;
+	    errors: number;
+	    warnings: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LanguageEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.name = source["name"];
+	        this.file = source["file"];
+	        this.primary = source["primary"];
+	        this.counts = this.convertValues(source["counts"], snapshot.Counts);
+	        this.errors = source["errors"];
+	        this.warnings = source["warnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RowProblem {
+	    id: string;
+	    level: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RowProblem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.level = source["level"];
+	        this.message = source["message"];
+	    }
+	}
+	export class Row {
+	    id: string;
+	    parent: string;
+	    depth: number;
+	    kind: string;
+	    ns: string;
+	    path: string;
+	    key: string;
+	    dotted: string;
+	    plural: string;
+	    left?: Cell;
+	    right?: Cell;
+	    leftProblems: RowProblem[];
+	    rightProblems: RowProblem[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Row(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.parent = source["parent"];
+	        this.depth = source["depth"];
+	        this.kind = source["kind"];
+	        this.ns = source["ns"];
+	        this.path = source["path"];
+	        this.key = source["key"];
+	        this.dotted = source["dotted"];
+	        this.plural = source["plural"];
+	        this.left = this.convertValues(source["left"], Cell);
+	        this.right = this.convertValues(source["right"], Cell);
+	        this.leftProblems = this.convertValues(source["leftProblems"], RowProblem);
+	        this.rightProblems = this.convertValues(source["rightProblems"], RowProblem);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class Stray {
+	    file: string;
+	    unknownLanguage: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Stray(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.unknownLanguage = source["unknownLanguage"];
+	    }
+	}
+	export class View {
+	    lang: string;
+	    primary: string;
+	    rows: Row[];
+	    leftFiles: FileInfo[];
+	    rightFiles: FileInfo[];
+	
+	    static createFrom(source: any = {}) {
+	        return new View(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.lang = source["lang"];
+	        this.primary = source["primary"];
+	        this.rows = this.convertValues(source["rows"], Row);
+	        this.leftFiles = this.convertValues(source["leftFiles"], FileInfo);
+	        this.rightFiles = this.convertValues(source["rightFiles"], FileInfo);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -625,6 +899,25 @@ export namespace gitx {
 
 }
 
+export namespace i18n {
+	
+	export class KnownLanguage {
+	    code: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KnownLanguage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.name = source["name"];
+	    }
+	}
+
+}
+
 export namespace project {
 	
 	export class Dir {
@@ -734,6 +1027,29 @@ export namespace project {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.projectId = source["projectId"];
 	        this.message = source["message"];
+	    }
+	}
+
+}
+
+export namespace snapshot {
+	
+	export class Counts {
+	    added: number;
+	    changed: number;
+	    deleted: number;
+	    missing: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Counts(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.added = source["added"];
+	        this.changed = source["changed"];
+	        this.deleted = source["deleted"];
+	        this.missing = source["missing"];
 	    }
 	}
 
@@ -972,6 +1288,45 @@ export namespace update {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace validate {
+	
+	export class Problem {
+	    id: string;
+	    kind: string;
+	    level: string;
+	    blocks: boolean;
+	    lang: string;
+	    ns: string;
+	    file: string;
+	    token: string;
+	    key: string;
+	    line: number;
+	    column: number;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Problem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.level = source["level"];
+	        this.blocks = source["blocks"];
+	        this.lang = source["lang"];
+	        this.ns = source["ns"];
+	        this.file = source["file"];
+	        this.token = source["token"];
+	        this.key = source["key"];
+	        this.line = source["line"];
+	        this.column = source["column"];
+	        this.message = source["message"];
+	    }
 	}
 
 }
