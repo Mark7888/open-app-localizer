@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Mark7888/open-app-localizer/internal/config"
+	"github.com/Mark7888/open-app-localizer/internal/fsx"
 	"github.com/Mark7888/open-app-localizer/internal/i18n"
 	"github.com/Mark7888/open-app-localizer/internal/project"
 	"github.com/Mark7888/open-app-localizer/internal/resolve"
@@ -18,7 +19,10 @@ func id(keys ...string) string { return i18n.Path(keys).ID() }
 
 // editOutside writes files as another editor would and waits until the
 // watcher has reported each of them, so a late report cannot clear undo
-// history the test relies on.
+// history the test relies on. The writes are atomic: with a plain write
+// the watcher can report a file between the truncate and the write, and
+// the full content is then reported again later, after the test has moved
+// on.
 func editOutside(t *testing.T, rt *fakeRuntime, clone string, files map[string]string) {
 	t.Helper()
 	changes := make(chan EditorChange, 64)
@@ -33,7 +37,9 @@ func editOutside(t *testing.T, rt *fakeRuntime, clone string, files map[string]s
 	want := map[string]bool{}
 	for rel, content := range files {
 		want[rel] = true
-		writeFile(t, filepath.Join(clone, filepath.FromSlash(rel)), content)
+		if err := fsx.WriteFileAtomic(filepath.Join(clone, filepath.FromSlash(rel)), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	deadline := time.After(10 * time.Second)
 	for len(want) > 0 {

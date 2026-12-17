@@ -56,10 +56,12 @@ func (o *Own) Removed(path string) {
 }
 
 // Saw records path as it is now, after the watcher reported it as an
-// outside change. Windows can deliver more than one event for a single
-// write, the later ones after the debounce has already fired; without this
-// a late event for content already reported would count as a second
-// outside edit and clear undo history recorded since (SPEC §10.7, §15.4).
+// outside change. One write can arrive as several events (a replace by
+// rename is a remove and a create on macOS, and Windows reports some
+// writes twice), and the later ones can come after the debounce has fired;
+// without this a late event for content already reported would count as a
+// second outside edit and clear undo history recorded since (SPEC §10.7,
+// §15.4).
 // Folders and unreadable files are forgotten, so they are always reported.
 func (o *Own) Saw(path string) {
 	path = filepath.Clean(path)

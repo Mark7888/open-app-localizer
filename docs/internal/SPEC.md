@@ -657,8 +657,9 @@ Unfinished work blocks Apply for that project and triggers the pull warning
   outside OAL).
 - OAL's own writes are recognised and ignored (path + content hash of the last
   write). A file already reported is not reported again while its content is
-  unchanged: Windows can deliver a late second event for one write, which
-  would otherwise clear undo history recorded since.
+  unchanged: one write can arrive as several events, and a late one would
+  otherwise count as another outside edit and clear undo history recorded
+  since.
 - While OAL runs an operation that can move or delete folders (branch switch,
   pull, force pull, project changes, removing a language), the project folders
   are not watched: on Windows a watched folder cannot be renamed or removed.
