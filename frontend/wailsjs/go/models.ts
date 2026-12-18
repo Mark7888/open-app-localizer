@@ -306,6 +306,7 @@ export namespace ai {
 	    completionPrice: number;
 	    contextLength: number;
 	    reasoning: boolean;
+	    maxOutput: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Model(source);
@@ -319,6 +320,7 @@ export namespace ai {
 	        this.completionPrice = source["completionPrice"];
 	        this.contextLength = source["contextLength"];
 	        this.reasoning = source["reasoning"];
+	        this.maxOutput = source["maxOutput"];
 	    }
 	}
 	export class Override {

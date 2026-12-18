@@ -55,6 +55,9 @@ type Model struct {
 	ContextLength   int64   `json:"contextLength"`
 	// Reasoning is whether the model takes a reasoning effort.
 	Reasoning bool `json:"reasoning"`
+	// MaxOutput is the most output tokens the model's top provider
+	// returns; 0 when OpenRouter does not say.
+	MaxOutput int64 `json:"maxOutput"`
 }
 
 // Price is a model's price per token, in US dollars.
@@ -86,8 +89,14 @@ type Client interface {
 // for, or lacks keys; it is retried (SPEC §14.10).
 var ErrInvalidResponse = errors.New("the model's response is not valid")
 
+// ErrCreditsHeld is OpenRouter's 402 for credits held by requests still in
+// progress: the balance may be enough once they settle, so it is retried
+// with CreditBackoff instead of stopping the run (SPEC §14.10).
+var ErrCreditsHeld = errors.New("OpenRouter is holding credits for requests still in progress")
+
 // ModelError is an error that retrying will not fix: the model does not
-// exist or rejects the request, the key is wrong, or there are no credits.
+// exist or rejects the request, the key is wrong, or there are no credits
+// (but not ErrCreditsHeld).
 // It stops the run with a visible error naming the model (SPEC §14.2).
 type ModelError struct {
 	Model string

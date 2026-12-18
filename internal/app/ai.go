@@ -142,9 +142,9 @@ func (a *AI) Models(refresh bool) ([]ai.Model, error) {
 	return ms, nil
 }
 
-// prices returns the cached models' prices and which take a reasoning
-// effort, fetching the list when it was never fetched.
-func (a *AI) prices() (ai.Prices, map[string]bool) {
+// prices returns the cached models' prices, which take a reasoning effort
+// and their output limits, fetching the list when it was never fetched.
+func (a *AI) prices() (ai.Prices, map[string]bool, map[string]int64) {
 	a.mu.Lock()
 	ms := a.models
 	a.mu.Unlock()
@@ -154,14 +154,17 @@ func (a *AI) prices() (ai.Prices, map[string]bool) {
 			a.d.Logger.Warn("the model list could not be read; costs are worked out from OpenRouter's usage data only", "error", err)
 		}
 	}
-	prices, reasoning := ai.Prices{}, map[string]bool{}
+	prices, reasoning, maxOut := ai.Prices{}, map[string]bool{}, map[string]int64{}
 	for _, m := range ms {
 		if p, ok := m.Price(); ok {
 			prices[m.ID] = p
 		}
 		reasoning[m.ID] = m.Reasoning
+		if m.MaxOutput > 0 {
+			maxOut[m.ID] = m.MaxOutput
+		}
 	}
-	return prices, reasoning
+	return prices, reasoning, maxOut
 }
 
 // RepoAIConfig is the AI setup of the open repository (SPEC §18.2).
@@ -610,7 +613,7 @@ func (a *AI) Estimate(req AIRequest) (AIEstimate, error) {
 	if _, err := a.key(); err != nil {
 		return AIEstimate{}, err
 	}
-	prices, _ := a.prices()
+	prices, _, _ := a.prices()
 	var est AIEstimate
 	err := a.s.app.Editor.withProject(func(rs *repoSession, m *snapshot.Model) error {
 		j, _, err := a.job(rs, m, a.s.app.Editor.loadUI(rs), req)
@@ -663,7 +666,7 @@ func (a *AI) Start(req AIRequest) (AIRunState, error) {
 	}
 	rs.aiMu.Unlock()
 
-	prices, reasoning := a.prices()
+	prices, reasoning, maxOut := a.prices()
 	e := a.s.app.Editor
 	var j ai.Job
 	var start map[ai.Ref]*string
@@ -703,7 +706,7 @@ func (a *AI) Start(req AIRequest) (AIRunState, error) {
 	rs.aiWG.Add(1)
 	rs.aiMu.Unlock()
 
-	runner := &ai.Runner{Client: a.client(key), Prices: prices, Reasoning: reasoning, Sleep: a.d.AISleep, Now: a.d.Now}
+	runner := &ai.Runner{Client: a.client(key), Prices: prices, Reasoning: reasoning, MaxOutput: maxOut, Sleep: a.d.AISleep, Now: a.d.Now}
 	a.d.Logger.Info("AI run started", "repo", rs.owner+"/"+rs.name, "project", projectID, "kind", j.Kind,
 		"tokens", j.Tokens(), "translator", j.Config.Translator.Model, "reviewer", j.Config.Reviewer.Model)
 	go func() {

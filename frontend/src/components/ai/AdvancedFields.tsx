@@ -7,7 +7,7 @@ const efforts = ["none", "minimal", "low", "medium", "high"] as const;
 const sorts = ["price", "throughput", "latency"] as const;
 
 /** A number field that reports on blur, so typing is not saved key by key. */
-function NumberField({ label, value, step, onCommit }: { label: string; value: number | undefined; step: string; onCommit: (v: number | undefined) => void }) {
+function NumberField({ label, value, step, placeholder, onCommit }: { label: string; value: number | undefined; step: string; placeholder?: string; onCommit: (v: number | undefined) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState(value === undefined ? "" : String(value));
   return (
@@ -17,7 +17,7 @@ function NumberField({ label, value, step, onCommit }: { label: string; value: n
         size="sm"
         type="number"
         step={step}
-        placeholder={t("ai.settings.modelDefault")}
+        placeholder={placeholder ?? t("ai.settings.modelDefault")}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
@@ -40,7 +40,7 @@ export function AdvancedFields({ value, onChange }: { value: AIAdvanced; onChang
     <Stack gap="3">
       <SimpleGrid columns={{ base: 1, md: 3 }} gap="3">
         <NumberField label={t("ai.settings.temperature")} value={value.temperature} step="0.1" onCommit={(temperature) => set({ temperature })} />
-        <NumberField label={t("ai.settings.maxTokens")} value={value.maxTokens} step="1" onCommit={(maxTokens) => set({ maxTokens })} />
+        <NumberField label={t("ai.settings.maxTokens")} value={value.maxTokens} step="1" placeholder={t("ai.settings.maxTokensDefault")} onCommit={(maxTokens) => set({ maxTokens })} />
         <Field.Root>
           <Field.Label>{t("ai.settings.reasoning")}</Field.Label>
           <NativeSelect.Root size="sm">
