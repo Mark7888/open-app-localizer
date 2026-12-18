@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api";
 import { hasMod, useIsMac } from "../../platform";
 import { useAIStore } from "../../stores/aiStore";
+import { useAppStore } from "../../stores/appStore";
 import { useEditorStore } from "../../stores/editorStore";
 import { AIErrorAlert, CapDialog, EstimateDialog, HistoryModal, ProgressPanel } from "../ai/AIRun";
 import { CommitDialog } from "../resolve/CommitDialog";
@@ -47,6 +48,8 @@ export function Editor({ projectId }: { projectId: string }) {
   // arrow keys keep their usual meaning there.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Settings covers the editor; its keys must not act on the hidden rows.
+      if (useAppStore.getState().settingsOpen) return;
       const s = useEditorStore.getState();
       const key = e.key.toLowerCase();
       const inField = e.target instanceof HTMLElement && !!e.target.closest("input, textarea, select");

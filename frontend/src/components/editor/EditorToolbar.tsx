@@ -24,6 +24,8 @@ export function EditorToolbar() {
   // Ctrl+F (⌘F) focuses the search; Ctrl+Shift+F stays the fetch shortcut (SPEC §16).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Settings covers the editor; its keys must not act on the hidden rows.
+      if (useAppStore.getState().settingsOpen) return;
       if (hasMod(e, mac) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         input.current?.focus();

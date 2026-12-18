@@ -267,6 +267,8 @@ function useTokenShortcuts(view: EditorView, side: Side) {
   const mac = useIsMac();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Settings covers the editor; its keys must not act on the hidden rows.
+      if (useAppStore.getState().settingsOpen) return;
       if (!hasMod(e, mac) || e.shiftKey || e.altKey) return;
       if (e.key !== "Enter" && e.key !== "Backspace") return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;

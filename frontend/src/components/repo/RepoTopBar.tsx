@@ -128,6 +128,7 @@ function ProjectPicker() {
 export function RepoTopBar({ owner, repo, onToggleSettings, settingsOpen }: { owner: string; repo: string; onToggleSettings: () => void; settingsOpen: boolean }) {
   const { t } = useTranslation();
   const navigate = useAppStore((s) => s.navigate);
+  const openSettings = useAppStore((s) => s.openSettings);
   const ready = useRepoStore((s) => s.state?.phase === "ready");
   const fetchNow = useRepoStore((s) => s.fetchNow);
   const mac = useIsMac();
@@ -136,6 +137,7 @@ export function RepoTopBar({ owner, repo, onToggleSettings, settingsOpen }: { ow
   useEffect(() => {
     if (!ready) return;
     const onKey = (e: KeyboardEvent) => {
+      if (useAppStore.getState().settingsOpen) return;
       if ((mac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         void fetchNow();
@@ -175,7 +177,7 @@ export function RepoTopBar({ owner, repo, onToggleSettings, settingsOpen }: { ow
       )}
       <ShortcutsHelp />
       <ThemeToggle />
-      <IconButton aria-label={t("app.settings")} title={t("app.settings")} variant="ghost" size="sm" onClick={() => navigate({ name: "settings" })}>
+      <IconButton aria-label={t("app.settings")} title={t("app.settings")} variant="ghost" size="sm" onClick={openSettings}>
         <Settings size={18} />
       </IconButton>
     </HStack>

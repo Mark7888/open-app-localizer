@@ -1288,6 +1288,12 @@ author, time, and changed files.
 
 ### 18.1 Global settings (`settings.json` + keychain)
 
+Settings (gear button or Ctrl+,) opens as a full-window overlay on top of the
+current screen, not in place of it. The screen underneath stays mounted: an
+open repository is not closed, and its project, language, selection and
+branch state are unchanged when Settings closes. Back or Esc closes it. While
+it is open, the editor's and the repo top bar's keyboard shortcuts are off.
+
 - **Appearance:** theme (System / Light / Dark; default System).
 - **Editor:** single-line cells (`singleLineCells`, default off), stored in
   `settings.json` but set only from the editor toolbar's "Multi-line cells"
