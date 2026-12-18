@@ -5,13 +5,13 @@ import { useAppStore } from "../stores/appStore";
 import { ThemeToggle } from "./ThemeToggle";
 
 /** The bar at the top of every screen once the app is ready. */
-export function TopBar({ title, back }: { title: string; back?: boolean }) {
+export function TopBar({ title, onBack }: { title: string; onBack?: () => void }) {
   const { t } = useTranslation();
-  const navigate = useAppStore((s) => s.navigate);
+  const openSettings = useAppStore((s) => s.openSettings);
   return (
     <HStack as="header" px="4" py="2" borderBottomWidth="1px" gap="2">
-      {back && (
-        <Button variant="ghost" size="sm" onClick={() => navigate({ name: "repos" })}>
+      {onBack && (
+        <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft size={16} />
           {t("app.back")}
         </Button>
@@ -26,7 +26,7 @@ export function TopBar({ title, back }: { title: string; back?: boolean }) {
         title={t("app.settings")}
         variant="ghost"
         size="sm"
-        onClick={() => navigate({ name: "settings" })}
+        onClick={openSettings}
       >
         <Settings size={18} />
       </IconButton>

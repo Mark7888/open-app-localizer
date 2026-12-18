@@ -368,16 +368,40 @@ function About() {
   );
 }
 
+/**
+ * Settings shown over the current screen (SPEC §18.1). The screen underneath
+ * stays mounted, so an open repository, its branch state and the editor's
+ * selection are all still there when Settings is closed.
+ */
+export function SettingsOverlay() {
+  const { t } = useTranslation();
+  const open = useAppStore((s) => s.settingsOpen);
+  const close = useAppStore((s) => s.closeSettings);
+  return (
+    <Dialog.Root open={open} onOpenChange={(e) => !e.open && close()} size="full" lazyMount unmountOnExit>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content aria-label={t("settings.title")} overflowY="auto">
+            <SettingsScreen />
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  );
+}
+
 /** Settings: appearance, AI, updates and about (SPEC §18.1, §20). */
 export function SettingsScreen() {
   const { t } = useTranslation();
+  const close = useAppStore((s) => s.closeSettings);
   const problem = useAppStore((s) => s.settingsProblem);
   const saveError = useAppStore((s) => s.saveError);
   const load = useUpdateStore((s) => s.load);
   useEffect(() => void load(), [load]);
   return (
     <Box>
-      <TopBar title={t("settings.title")} back />
+      <TopBar title={t("settings.title")} onBack={close} />
       <Container maxW="3xl" py="6">
         <Stack gap="8">
           {problem && (

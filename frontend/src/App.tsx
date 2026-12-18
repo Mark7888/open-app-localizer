@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, errorMessage, type Theme } from "./api";
 import { RepoListScreen } from "./screens/RepoListScreen";
 import { RepoScreen } from "./screens/RepoScreen";
-import { SettingsScreen } from "./screens/SettingsScreen";
+import { SettingsOverlay } from "./screens/SettingsScreen";
 import { SetupScreen } from "./screens/SetupScreen";
 import { useAppStore } from "./stores/appStore";
 import { useUpdateStore } from "./stores/updateStore";
@@ -17,7 +17,7 @@ export function App() {
   const screen = useAppStore((s) => s.screen);
   const theme = (useAppStore((s) => s.settings?.theme) ?? "system") as Theme;
   const init = useAppStore((s) => s.init);
-  const navigate = useAppStore((s) => s.navigate);
+  const openSettings = useAppStore((s) => s.openSettings);
   const setUpdateView = useUpdateStore((s) => s.setView);
   const [startError, setStartError] = useState("");
   useTheme(theme);
@@ -34,12 +34,12 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ",") {
         e.preventDefault();
-        navigate({ name: "settings" });
+        openSettings();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, navigate]);
+  }, [phase, openSettings]);
 
   if (startError) {
     return (
@@ -59,12 +59,10 @@ export function App() {
     );
   }
   if (phase === "firstRun" || phase === "deps") return <SetupScreen firstRun={phase === "firstRun"} />;
-  switch (screen.name) {
-    case "settings":
-      return <SettingsScreen />;
-    case "repo":
-      return <RepoScreen owner={screen.owner} repo={screen.repo} />;
-    default:
-      return <RepoListScreen />;
-  }
+  return (
+    <>
+      {screen.name === "repo" ? <RepoScreen owner={screen.owner} repo={screen.repo} /> : <RepoListScreen />}
+      <SettingsOverlay />
+    </>
+  );
 }

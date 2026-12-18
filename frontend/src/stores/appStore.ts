@@ -4,15 +4,14 @@ import { api, errorMessage, type BuildInfo, type DepReport, type Settings } from
 /** Where the app is in starting up (SPEC §3.2, §5). */
 export type Phase = "loading" | "firstRun" | "deps" | "ready";
 
-/** The screen shown once the app is ready. */
-export type Screen =
-  | { name: "repos" }
-  | { name: "settings" }
-  | { name: "repo"; owner: string; repo: string };
+/** The screen shown once the app is ready. Settings is not a screen: it opens on top of one (settingsOpen). */
+export type Screen = { name: "repos" } | { name: "repo"; owner: string; repo: string };
 
 interface AppState {
   phase: Phase;
   screen: Screen;
+  /** Settings is shown over the current screen, which stays mounted so its state survives. */
+  settingsOpen: boolean;
   deps: DepReport | null;
   checking: boolean;
   settings: Settings | null;
@@ -25,6 +24,8 @@ interface AppState {
   completeFirstRun: () => Promise<void>;
   saveSettings: (patch: Partial<Settings>) => Promise<boolean>;
   navigate: (screen: Screen) => void;
+  openSettings: () => void;
+  closeSettings: () => void;
 }
 
 /** The phase that follows from the settings and the dependency checks. */
@@ -36,6 +37,7 @@ export function phaseFor(settings: Settings, deps: DepReport): Phase {
 export const useAppStore = create<AppState>((set, get) => ({
   phase: "loading",
   screen: { name: "repos" },
+  settingsOpen: false,
   deps: null,
   checking: false,
   settings: null,
@@ -58,6 +60,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       checking: false,
       // The app always starts on the repository list (SPEC §6.1).
       screen: { name: "repos" },
+      settingsOpen: false,
       phase: phaseFor(state.settings, deps),
     });
   },
@@ -92,5 +95,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  navigate: (screen) => set({ screen }),
+  navigate: (screen) => set({ screen, settingsOpen: false }),
+  openSettings: () => set({ settingsOpen: true }),
+  closeSettings: () => set({ settingsOpen: false }),
 }));
